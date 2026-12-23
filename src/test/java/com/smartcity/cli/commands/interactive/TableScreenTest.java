@@ -28,6 +28,7 @@ class TableScreenTest {
         List<String> body = table.body(80, 20);
 
         assertTrue(body.get(0).contains("Page 1/3"));
+        assertTrue(body.get(0).contains("Records 1-8 of 20"));
         assertTrue(body.stream().anyMatch(line -> line.contains("R-1")));
         assertTrue(body.stream().anyMatch(line -> line.contains("R-8")));
         assertFalse(body.stream().anyMatch(line -> line.contains("R-9")));
@@ -77,7 +78,7 @@ class TableScreenTest {
         List<String> body = table.body(80, 20);
         table.handle(KeyStroke.of(TerminalKey.LEFT));
 
-        assertTrue(body.stream().anyMatch(line -> line.contains("No records found.")));
+        assertTrue(body.stream().anyMatch(line -> line.contains("No records found")));
         assertTrue(backed.get());
     }
 

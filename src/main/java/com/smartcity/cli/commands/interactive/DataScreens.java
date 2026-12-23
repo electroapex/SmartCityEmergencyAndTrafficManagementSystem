@@ -19,11 +19,11 @@ public final class DataScreens {
     public static TuiScreen menu(TuiContext context) {
         TuiTheme style = ScreenSupport.style(context);
         return new MenuScreen("Data Management", List.of(
-                MenuItem.of("Create Backup", "Snapshot all application data",
+                MenuItem.of("Create Backup", "Create a timestamped, checksum-verified backup of all data",
                         () -> ScreenResult.push(backupForm(context, style))),
-                MenuItem.of("Restore Backup", "Restore a validated backup",
+                MenuItem.of("Restore Backup", "Validate a backup, create a safety copy and restore data",
                         () -> ScreenResult.push(restoreForm(context, style))),
-                MenuItem.of("Export Data", "Write a portable JSON export",
+                MenuItem.of("Export Data", "Export all repositories to one portable JSON document",
                         () -> ScreenResult.push(exportForm(context, style))),
                 MenuItem.of("Back to Dashboard", "Return to the dashboard", ScreenResult::pop)
         ), ScreenResult::pop, style);

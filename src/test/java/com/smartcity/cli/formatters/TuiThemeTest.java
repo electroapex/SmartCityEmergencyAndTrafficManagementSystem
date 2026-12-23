@@ -8,24 +8,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TuiThemeTest {
 
     @Test
-    void exposesThePremiumPalette() {
-        assertEquals("#0B1220", TuiTheme.CANVAS);
-        assertEquals("#111C2E", TuiTheme.PANEL);
-        assertEquals("#14243D", TuiTheme.HEADER);
-        assertEquals("#101A2B", TuiTheme.FOOTER);
-        assertEquals("#2A405C", TuiTheme.BORDER);
-        assertEquals("#EAF2FF", TuiTheme.TEXT);
-        assertEquals("#9FB3CC", TuiTheme.TEXT_SECONDARY);
-        assertEquals("#6C86A4", TuiTheme.TEXT_MUTED);
-        assertEquals("#38BDF8", TuiTheme.ACCENT);
+    void exposesTheBlueFreePremiumPalette() {
+        assertEquals("#0F1419", TuiTheme.CANVAS);
+        assertEquals("#171E26", TuiTheme.PANEL);
+        assertEquals("#1B2621", TuiTheme.HEADER);
+        assertEquals("#141B22", TuiTheme.FOOTER);
+        assertEquals("#33423C", TuiTheme.BORDER);
+        assertEquals("#F2F6F3", TuiTheme.TEXT);
+        assertEquals("#C4D1C8", TuiTheme.TEXT_SECONDARY);
+        assertEquals("#8FA398", TuiTheme.TEXT_MUTED);
+        assertEquals("#34D399", TuiTheme.ACCENT);
+        assertEquals("#1E4031", TuiTheme.SELECTED_BG);
+        assertEquals("#26543F", TuiTheme.HIGHLIGHT_BG);
         assertEquals("#34D399", TuiTheme.SUCCESS);
         assertEquals("#FBBF24", TuiTheme.WARNING);
         assertEquals("#FB7185", TuiTheme.ERROR);
-        assertEquals("#60A5FA", TuiTheme.INFO);
         assertEquals("#F43F5E", TuiTheme.CRITICAL);
-        assertEquals("#A78BFA", TuiTheme.VIOLET);
+        assertEquals("#C084FC", TuiTheme.VIOLET);
         assertEquals("#2DD4BF", TuiTheme.TEAL);
         assertEquals("#F59E0B", TuiTheme.AMBER);
+        assertEquals("#A3E635", TuiTheme.LIME);
     }
 
     @Test
@@ -42,11 +44,12 @@ class TuiThemeTest {
     void enabledThemeEmitsExactRgbSequences() {
         TuiTheme theme = new TuiTheme(true);
 
-        assertTrue(theme.enter().contains("\u001B[38;2;11;18;32m"));
-        assertTrue(theme.header("x").contains("\u001B[38;2;20;36;61m"));
-        assertTrue(theme.selected("x").contains("\u001B[38;2;56;189;248m"));
+        assertTrue(theme.enter().contains("\u001B[38;2;15;20;25m"));
+        assertTrue(theme.header("x").contains("\u001B[48;2;27;38;33m"));
+        assertTrue(theme.selected("x").contains("\u001B[38;2;52;211;153m"));
         assertTrue(theme.successBadge("x").contains("\u001B[38;2;52;211;153m"));
         assertTrue(theme.critical("x").contains("\u001B[38;2;244;63;94m"));
-        assertTrue(theme.violet("x").contains("\u001B[38;2;167;139;250m"));
+        assertTrue(theme.violet("x").contains("\u001B[38;2;192;132;252m"));
+        assertTrue(theme.lime("x").contains("\u001B[38;2;163;230;53m"));
     }
 }

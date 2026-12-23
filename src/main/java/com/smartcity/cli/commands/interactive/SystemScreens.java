@@ -20,13 +20,13 @@ public final class SystemScreens {
     public static TuiScreen menu(TuiContext context) {
         TuiTheme style = ScreenSupport.style(context);
         return new MenuScreen("System Settings", List.of(
-                MenuItem.of("Application Status", "Runtime, Java, OS and uptime",
+                MenuItem.of("Application Status", "Show application version, Java runtime, OS and uptime",
                         () -> ScreenResult.push(statusScreen(context, style))),
-                MenuItem.of("Run Health Check", "Validate storage, configuration and disk space",
+                MenuItem.of("Run Health Check", "Run probes for storage, config file, permissions and disk space",
                         () -> ScreenResult.push(healthScreen(context, style))),
-                MenuItem.of("Storage & Configuration", "Resolved paths and current settings",
+                MenuItem.of("Storage & Configuration", "Show configured data, backup, log and config locations",
                         () -> ScreenResult.push(configurationScreen(context, style))),
-                MenuItem.of("About SmartCity", "Version and project information",
+                MenuItem.of("About SmartCity", "Show project stack and version details",
                         () -> ScreenResult.push(aboutScreen(style))),
                 MenuItem.of("Back to Dashboard", "Return to the dashboard", ScreenResult::pop)
         ), ScreenResult::pop, style);

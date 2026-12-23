@@ -25,7 +25,7 @@
 
 3. EXECUTION DISCIPLINE
 - Change only the requested scope. Ask before architecture, dependency, schema, or build changes.
-- Do not start Phase 06 or any later phase without explicit operator approval. Phase 05 is complete; Phase 06 is not started.
+- Do not start Phase 07 or any later phase without explicit operator approval. Phase 06 is complete; Phase 07 is not started.
 - No servers, daemons, background processes, or port bindings. This is a one-shot CLI. If something is started, stop it and confirm.
 - Never run interactive prompts or the full-screen console in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
 - Never edit secrets or `.env` files. There are none in this project today. If a change needs a secret, stop, name it, and wait.
@@ -49,7 +49,7 @@
   - `java -jar target/smartcity.jar bogus-command` must exit `2`
 - JSON output is machine-checked, not eyeballed. Example: `java -jar target/smartcity.jar system info --format json | python3 -m json.tool > /dev/null`.
 - Report the exact command and result. A green build claim requires the real output.
-- Current baseline: 252 tests, 0 failures (48 test classes). A change that reduces this baseline needs approval and explanation.
+- Current baseline: 273 tests, 0 failures (50 test classes). A change that reduces this baseline needs approval and explanation.
 
 5. SELF-MAINTAINING FILE
 - Update this file in the same turn when a documented fact changes: command tree, package layout, dependency versions, config keys, exit codes, build commands, test baseline, architecture rules.
@@ -65,7 +65,7 @@
 
 [PROJECT MAP - CURRENT FACTS]
 
-Facts below are Phase 05, verified 2026-12-24. Update them when the project changes.
+Facts below are Phase 06, verified 2026-12-24. Update them when the project changes.
 
 1. LAYOUT
 - Root: `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `README.md`, `InstructionPrompt.txt`, `.gitignore`, `bin/smartcity`.
@@ -84,7 +84,7 @@ Facts below are Phase 05, verified 2026-12-24. Update them when the project chan
   - `domain/enums/` - `HealthStatus`, `CityArea` (12 Lahore areas), `EmergencyPriority`, `EmergencyStatus`, `EmergencyType`, `HospitalStatus`, `PatientStatus`, `RoadStatus`, `TrafficPhase`.
   - `domain/interfaces/` - `HealthCheck`.
   - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`, `EmergencyService`, `EmergencyDispatchService`, `HospitalService`, `PatientService`, `RoadService`, `TrafficSignalService`, `DashboardService`.
-  - `algorithms/` - `EmergencyMinHeap`, `EmergencyOrdering`, `ArrayEmergencyQueue` (further DSA in later phases).
+  - `algorithms/` - `EmergencyMinHeap`, `EmergencyOrdering`, `ArrayEmergencyQueue`, `HospitalAVLTree` (further DSA in later phases).
   - `analytics/` - `EmergencyBenchmark` (further analytics in later phases).
   - `simulation/` - documented, reserved for later phases.
   - `persistence/` - `DataBundle`, `ExportResult`, `RepositoryTransaction`, `StorageFiles`.
@@ -122,6 +122,7 @@ Facts below are Phase 05, verified 2026-12-24. Update them when the project chan
 - Phase 03 business models are immutable records with compact-constructor validation and wither-style transitions: `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficSignal`, `TrafficTiming`, `TrafficOptimizationResult`, `CompressedMessage`, `CharacterFrequency`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
 - Domain invariants: `EmergencyPriority` is `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with `BY_URGENCY`; `EmergencyStatus` is `PENDING|DISPATCHED|COMPLETED|CANCELLED`; patient severity is `1..10`; a patient starts as `REGISTERED` (not occupying a bed) and becomes active only through admission; hospital beds satisfy `0 <= availableBeds <= totalBeds` and `emergencyCapacity <= totalBeds`; `Road` distance/travel time are positive, traffic weight is optional and positive, and roads are bidirectional unless `oneWay`; `CityArea` has exactly the 12 Lahore areas; traffic green time stays within `[minimum, maximum]`; compression frequencies must exactly match the message; cache counters are non-negative. No DSA or persistence behavior lives in these models.
 - `EmergencyCall` persists an `arrivalSequence` used as the FIFO tie-breaker. `EmergencyDispatchService` rebuilds the dispatch heap only from `PENDING` records on startup; the heap array is never the source of truth. Legacy zero/duplicate sequences are normalized by creation time and written back once.
+- `HospitalService` owns the custom `HospitalAVLTree<Patient>` indexed by patient ID. The tree is rebuilt from persisted active patients on startup; its node structure is never persisted. Admission and discharge update patient status and hospital bed availability inside `RepositoryTransaction` before mutating the tree.
 - `SystemSnapshot` deliberately uses JSON-friendly value types (strings for paths and timestamps, primitive numbers) so it can be serialized by Jackson without extra modules or annotations. Keep it that way unless a real need appears.
 - Repositories own all file I/O, atomic writes and corruption handling. Services and commands depend on repository contracts; commands never touch data files directly.
 
@@ -149,7 +150,7 @@ Facts below are Phase 05, verified 2026-12-24. Update them when the project chan
 - `system health` returns `0` only when every check is `UP`; otherwise `4`.
 - `system status` is informational and returns `0`; `system health` is the health gate.
 - Help is globally structured by the help factory: `Options`/`Commands`/`Arguments` headings, declaration-order options and required-option markers. Group footers show one example per subcommand.
-- `smartcity interactive` opens the full-screen dashboard console (JLine `Terminal`, ANSI alternate screen). It has twelve modules, keyboard menus, validated forms, paginated tables, confirmations and success/error notifications; implemented modules call the service layer and planned modules say so explicitly. Emergency Management is the Phase 05 dispatch console with overview metrics, add call, filtered listing, dispatch-next confirmation, cancellation, history, heap overview, heap inspection and benchmarks. Bare `smartcity` opens it when a terminal is attached and prints help otherwise. It always restores the screen on exit.
+- `smartcity interactive` opens the full-screen dashboard console (JLine `Terminal`, ANSI alternate screen). It has twelve modules, keyboard menus, validated forms, paginated tables, confirmations and success/error notifications; implemented modules call the service layer and planned modules say so explicitly. Emergency Management is the Phase 05 dispatch console; Hospital Management is the Phase 06 console with hospital CRUD, patient admission/search/update/discharge, bed availability and AVL Tree Inspection. Bare `smartcity` opens it when a terminal is attached and prints help otherwise. It always restores the screen on exit.
 
 7. CLI COMMAND TREE
 - Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `data export`, `data backup`, `data restore`, `interactive`.
@@ -179,20 +180,22 @@ smartcity
 - Dependencies: Picocli 4.7.7, Jackson Databind 2.19.4, Jackson JSR-310 2.19.4, SLF4J API 2.0.20, Logback Classic 1.5.38 (runtime), JLine 3.30.17, JUnit Jupiter 5.14.5 (test).
 - Plugins: compiler (`--release 21`, `-parameters`), resources (UTF-8 properties filtering), surefire, jar (Main-Class manifest), shade (executable fat jar), exec, enforcer. Resources filtering applies only to `smartcity-version.properties`.
 - `AppVersion` reads `application.version` from the filtered resource and falls back to `dev` when absent.
-- Tests by area: end-to-end CLI (34), configuration (11), dependency container (6), CLI formatters (14), CLI converters (13), domain validation/enums/models (54), JSON file store (6), storage initializer (4), repositories (13), backup/restore (7), hospital admission (7), domain services (7), emergency dispatch (11), min-heap (11), benchmark analytics (3), prompt selection (3), health aggregation (3), human-readable formatting (2), sequential IDs (3), TUI, theme and key handling (40). Total 252 across 48 classes.
+- Tests by area: end-to-end CLI (34), configuration (11), dependency container (6), CLI formatters (14), CLI converters (13), domain validation/enums/models (54), JSON file store (6), storage initializer (4), repositories (13), backup/restore (7), hospital admission (7), domain services (7), hospital/AVL services (11), emergency dispatch (11), min-heap (11), AVL tree (10), benchmark analytics (3), prompt selection (3), health aggregation (3), human-readable formatting (2), sequential IDs (3), TUI, theme and key handling (40). Total 273 across 50 classes.
 - No CI configuration exists yet. Do not claim a CI result. Run the commands locally.
 - `target/` is always disposable; never hand-edit generated classes, reports, or jars.
 
 [PHASE & DSA RULES - ACTIVE]
 
-- PHASE GATE: Phase 05 (Emergency Dispatch Management) is complete. Do not start Phase 06 automatically. Wait for explicit operator approval.
+- PHASE GATE: Phase 06 (Hospital & Patient Management with custom AVL Tree) is complete. Do not start Phase 07 automatically. Wait for explicit operator approval.
 - The full-screen console is the primary interactive interface; direct command syntax remains available for scripting and automation. Do not replace it with a numbered menu or a GUI.
 - DSA code lives in `algorithms/` and nowhere else. It must not depend on `cli`, `config`, `persistence`, or third-party libraries unless the algorithm genuinely needs them.
 - Implement real data structures and algorithms, not wrappers around `java.util` collections, when the assignment requires a hand-built structure. Add focused JUnit tests for empty, single-element, duplicate, and boundary inputs.
 - Document time/space complexity on public algorithm types. No fake benchmarks or hardcoded metrics; benchmark commands must measure real runs or clearly say they are not implemented.
 - Keep the CLI thin: algorithms return results, services coordinate, commands format. Never put a heap, tree, graph, or shortest-path implementation inside a command class.
 - The emergency priority queue is the hand-built `EmergencyMinHeap`, ordered by `EmergencyOrdering` (priority level, then arrival sequence). Never substitute `java.util.PriorityQueue` or another heap.
-- All TUI colors come from `TuiTheme`; never hardcode ANSI colors in a screen. This multi-color premium palette is locked for Phase 06 and all later phases: canvas `#0B1220`, panel `#111C2E`, header `#14243D`, footer `#101A2B`, accent `#38BDF8`, emerald `#34D399`, warning `#FBBF24`, error `#FB7185`, critical `#F43F5E`, violet `#A78BFA`, teal `#2DD4BF`, amber `#F59E0B`.
+- The hospital patient index is the hand-built `HospitalAVLTree` with distinct LL, RR, LR and RL rotation helpers. Never substitute `TreeMap`, `TreeSet` or a built-in balanced tree.
+- All TUI colors come from `TuiTheme`; never hardcode ANSI colors or use blue/cyan in a screen. This blue-free premium palette is locked for Phase 07 and all later phases: canvas `#0F1419`, panel `#171E26`, header `#1B2621`, footer `#141B22`, border `#33423C`, emerald `#34D399`, warning `#FBBF24`, error `#FB7185`, critical `#F43F5E`, violet `#C084FC`, teal `#2DD4BF`, amber `#F59E0B`, lime `#A3E635`, text `#F2F6F3`/`#C4D1C8`/`#8FA398`.
+- Every menu option keeps a clear, maintained description visible beneath the option; structured tables use `TableScreen` with boxed borders, proportional column widths and pagination.
 - The bonus hospital LRU cache must be hand-built from a custom HashMap plus a doubly linked list. Never substitute `java.util.LinkedHashMap` or a ready-made cache.
 - JSON repositories live in `persistence/` and are the only code that touches data files; the CLI never does. Keep atomic writes, corruption preservation and backup validation intact when extending storage.
 - Use `JsonMapperFactory` for all JSON I/O. Never add Jackson annotations to domain types; the mapper already suppresses derived `isX()` accessors.

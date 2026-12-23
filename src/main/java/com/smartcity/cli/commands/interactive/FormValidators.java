@@ -64,6 +64,10 @@ public final class FormValidators {
         return value -> value.isBlank() ? null : positiveDecimal().apply(value);
     }
 
+    public static Function<String, String> optionalNonNegative() {
+        return value -> value.isBlank() ? null : nonNegativeInteger().apply(value);
+    }
+
     public static Function<String, String> identifier() {
         return value -> {
             try {

@@ -1,8 +1,8 @@
 package com.smartcity.cli.commands.interactive;
 
+import com.smartcity.cli.formatters.TuiTheme;
 import com.smartcity.cli.interactive.KeyStroke;
 import com.smartcity.cli.interactive.TerminalKey;
-import com.smartcity.cli.formatters.TuiTheme;
 import com.smartcity.common.utilities.TextWidth;
 
 import java.util.ArrayList;
@@ -12,11 +12,13 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Paginated, keyboard-driven table of records.
+ * Structured, boxed, paginated table with proportional column widths.
  */
 public final class TableScreen<T> implements TuiScreen {
 
     public static final int PAGE_SIZE = 8;
+    private static final int MIN_COLUMN_WIDTH = 4;
+    private static final int CELL_PADDING = 2;
 
     private final String title;
     private final Supplier<List<T>> rowsSupplier;
@@ -55,33 +57,52 @@ public final class TableScreen<T> implements TuiScreen {
     public List<String> body(int width, int height) {
         List<T> rows = rowsSupplier.get();
         if (rows.isEmpty()) {
-            return List.of("", "  No records found.", "", "  Press ← to go back.");
+            return List.of(
+                    "",
+                    "  " + theme.warningBadge(" EMPTY ") + "  No records found for " + title + ".",
+                    "",
+                    "  Press ← or Esc to go back.");
         }
         int totalPages = totalPages(rows.size());
         page = Math.max(0, Math.min(page, totalPages - 1));
         selectedIndex = Math.max(0, Math.min(selectedIndex, rows.size() - 1));
 
         List<T> pageRows = pageRows(rows);
-        int[] widths = columnWidths(rows, width);
+        int[] widths = columnWidths(pageRows, width);
 
         List<String> lines = new ArrayList<>();
-        lines.add("  " + rows.size() + " record(s)  │  Page "
-                + theme.accent((page + 1) + "/" + totalPages)
-                + "  │  " + PAGE_SIZE + " per page");
+        lines.add(paginationBar(rows.size(), totalPages, width));
         lines.add("");
+        lines.add(theme.border(border('┌', '─', '┬', '┐', widths)));
         lines.add(renderRow(
                 columns.stream().map(TableColumn::header).toList(), widths, false, true));
-        lines.add(renderSeparator(widths));
+        lines.add(theme.border(border('├', '─', '┼', '┤', widths)));
         for (int offset = 0; offset < pageRows.size(); offset++) {
             int index = page * PAGE_SIZE + offset;
             T row = pageRows.get(offset);
             lines.add(renderRow(
-                    columns.stream().map(column -> column.value().apply(row)).toList(),
+                    columns.stream()
+                            .map(column -> column.value().apply(row))
+                            .toList(),
                     widths,
                     index == selectedIndex,
                     false));
         }
+        lines.add(theme.border(border('└', '─', '┴', '┘', widths)));
+        lines.add("");
+        lines.add(theme.dim("  " + sum(widths) + " chars  │  PgUp/PgDn page  │  Enter inspect  │  ← back"));
         return lines;
+    }
+
+    private String paginationBar(int rowCount, int totalPages, int width) {
+        int from = page * PAGE_SIZE + 1;
+        int to = Math.min(rowCount, (page + 1) * PAGE_SIZE);
+        String left = "  " + theme.accent("◆ " + title.toUpperCase()) + "  ";
+        String counts = "Records " + from + "-" + to + " of " + rowCount
+                + "  │  Page " + (page + 1) + "/" + totalPages
+                + "  │  " + PAGE_SIZE + " per page";
+        int padding = Math.max(0, width - TextWidth.visibleLength(left) - TextWidth.visibleLength(counts) - 2);
+        return left + " ".repeat(padding) + theme.successBadge(" " + counts + " ");
     }
 
     private List<T> pageRows(List<T> rows) {
@@ -94,33 +115,66 @@ public final class TableScreen<T> implements TuiScreen {
         return Math.max(1, (rowCount + PAGE_SIZE - 1) / PAGE_SIZE);
     }
 
-    private int[] columnWidths(List<T> rows, int width) {
+    /**
+     * Allocates column widths in proportion to each column's natural content
+     * width, so wide columns (description, arrival time) get the extra space
+     * instead of being truncated while short columns waste room.
+     */
+    private int[] columnWidths(List<T> pageRows, int width) {
         int columnCount = columns.size();
-        int[] widths = new int[columnCount];
+        int[] natural = new int[columnCount];
+        double[] desired = new double[columnCount];
+
         for (int index = 0; index < columnCount; index++) {
-            widths[index] = TextWidth.visibleLength(columns.get(index).header());
-        }
-        for (T row : pageRows(rows)) {
-            for (int index = 0; index < columnCount; index++) {
-                widths[index] = Math.max(
-                        widths[index],
+            natural[index] = TextWidth.visibleLength(columns.get(index).header());
+            for (T row : pageRows) {
+                natural[index] = Math.max(
+                        natural[index],
                         TextWidth.visibleLength(columns.get(index).value().apply(row)));
             }
+            desired[index] = Math.max(MIN_COLUMN_WIDTH, natural[index] + 1);
         }
-        int available = Math.max(columnCount * 4, width - 2 - (columnCount - 1) * 2);
-        while (sum(widths) > available) {
-            int widest = 0;
-            for (int index = 1; index < columnCount; index++) {
-                if (widths[index] > widths[widest]) {
-                    widest = index;
-                }
+
+        int separators = (columnCount + 1) * (CELL_PADDING - 1) + columnCount + 1;
+        int available = Math.max(columnCount * MIN_COLUMN_WIDTH, width - separators);
+        int[] fitted = new int[columnCount];
+
+        if (sum(desired) <= available) {
+            for (int index = 0; index < columnCount; index++) {
+                fitted[index] = (int) Math.ceil(desired[index]);
             }
-            if (widths[widest] <= 4) {
+            int surplus = available - sum(fitted);
+            int widest = widest(fitted);
+            fitted[widest] += surplus;
+            return fitted;
+        }
+
+        double scale = available / sum(desired);
+        for (int index = 0; index < columnCount; index++) {
+            fitted[index] = Math.max(MIN_COLUMN_WIDTH, (int) Math.floor(desired[index] * scale));
+        }
+        while (sum(fitted) > available) {
+            int widest = widest(fitted);
+            if (fitted[widest] <= MIN_COLUMN_WIDTH) {
                 break;
             }
-            widths[widest]--;
+            fitted[widest]--;
         }
-        return widths;
+        int leftover = available - sum(fitted);
+        if (leftover > 0) {
+            fitted[widest(natural)] += leftover;
+        }
+        return fitted;
+    }
+
+    private static int widest(int[] values) {
+        int widest = 0;
+        for (int index = 1; index < values.length; index++) {
+            if (values[index] > values[widest]) {
+                widest = index;
+            }
+        }
+        return widest;
     }
 
     private static int sum(int[] values) {
@@ -131,35 +185,38 @@ public final class TableScreen<T> implements TuiScreen {
         return total;
     }
 
+    private static int sum(double[] values) {
+        double total = 0;
+        for (double value : values) {
+            total += value;
+        }
+        return (int) total;
+    }
+
     private String renderRow(List<String> cells, int[] widths, boolean selected, boolean header) {
-        StringBuilder line = new StringBuilder("  ");
+        StringBuilder line = new StringBuilder(theme.border("│"));
         for (int index = 0; index < widths.length; index++) {
-            if (index > 0) {
-                line.append("  ");
-            }
-            String cell = TextWidth.truncate(cells.get(index), widths[index]);
-            line.append(TextWidth.padRight(cell, widths[index]));
+            String cell = TextWidth.truncate(
+                    cells.get(index) == null ? "" : cells.get(index), widths[index]);
+            String padded = " " + TextWidth.padRight(cell, widths[index]) + " ";
+            line.append(header ? theme.bold(padded) : padded);
+            line.append(theme.border("│"));
         }
         String rendered = line.toString();
         if (header) {
             return theme.successBadge(rendered);
         }
-        if (selected) {
-            int tableWidth = 2 + sum(widths) + 2 * (widths.length - 1);
-            return theme.selected(TextWidth.padRight(rendered, tableWidth));
-        }
-        return rendered;
+        return selected ? theme.selected(rendered) : rendered;
     }
 
-    private String renderSeparator(int[] widths) {
-        StringBuilder line = new StringBuilder("  ");
+    private static String border(char left, char fill, char joint, char right, int[] widths) {
+        StringBuilder line = new StringBuilder();
+        line.append(left);
         for (int index = 0; index < widths.length; index++) {
-            if (index > 0) {
-                line.append("  ");
-            }
-            line.append("-".repeat(widths[index]));
+            line.append(String.valueOf(fill).repeat(widths[index] + 2));
+            line.append(index == widths.length - 1 ? right : joint);
         }
-        return theme.dim(line.toString());
+        return line.toString();
     }
 
     @Override
@@ -229,6 +286,6 @@ public final class TableScreen<T> implements TuiScreen {
 
     @Override
     public String footerHints() {
-        return "↑/↓ row  PgUp/PgDn page  Home/End first/last  →/Enter open  ←/Esc back";
+        return "↑/↓ row  ←/→ page  PgUp/PgDn page  Home/End first/last  Enter inspect  ←/Esc back";
     }
 }

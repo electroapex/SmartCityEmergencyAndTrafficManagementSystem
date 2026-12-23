@@ -89,13 +89,16 @@ public final class FormScreen implements TuiScreen {
                 return onCancel.get();
             }
             case ENTER -> {
-                if (focusIndex == fields.size()) {
+                FormField current = focusedField();
+                if (current != null && current.isChoice()) {
+                    focusIndex = nextFieldIndex();
+                } else if (focusIndex == fields.size()) {
                     return submit();
-                }
-                if (focusIndex == fields.size() + 1) {
+                } else if (focusIndex == fields.size() + 1) {
                     return onCancel.get();
+                } else {
+                    focusIndex = nextFieldIndex();
                 }
-                focusIndex = Math.min(fields.size(), focusIndex + 1);
             }
             case UP -> focusIndex = Math.max(0, focusIndex - 1);
             case DOWN -> focusIndex = Math.min(totalFocusables - 1, focusIndex + 1);
@@ -140,6 +143,18 @@ public final class FormScreen implements TuiScreen {
                     : exception.getMessage();
             return ScreenResult.none();
         }
+    }
+
+    private int nextFieldIndex() {
+        for (int index = focusIndex + 1; index < fields.size(); index++) {
+            FormField field = fields.get(index);
+            if (!field.required() && !"".equals(String.valueOf(field.value()))
+                    && field.value() != null) {
+                continue;
+            }
+            return index;
+        }
+        return fields.size();
     }
 
     private FormField focusedField() {

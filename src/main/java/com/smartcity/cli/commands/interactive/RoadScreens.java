@@ -19,13 +19,13 @@ public final class RoadScreens {
     public static TuiScreen menu(TuiContext context) {
         TuiTheme style = ScreenSupport.style(context);
         return new MenuScreen("Road Network Management", List.of(
-                MenuItem.of("Add Road", "Register a road segment",
+                MenuItem.of("Add Road", "Create a road between two Lahore areas with distance and travel time",
                         () -> ScreenResult.push(addForm(context, style))),
-                MenuItem.of("View Roads", "Browse the road network",
+                MenuItem.of("View Roads", "View all road segments with pagination",
                         () -> ScreenResult.push(roadsTable(context, style))),
-                MenuItem.of("Close Road", "Mark a road as closed",
+                MenuItem.of("Close Road", "Close a road segment to traffic",
                         () -> ScreenResult.push(closeForm(context, style))),
-                MenuItem.of("Reopen Road", "Return a closed road to service",
+                MenuItem.of("Reopen Road", "Reopen a closed road segment",
                         () -> ScreenResult.push(reopenForm(context, style))),
                 MenuItem.of("Back to Dashboard", "Return to the dashboard", ScreenResult::pop)
         ), ScreenResult::pop, style);

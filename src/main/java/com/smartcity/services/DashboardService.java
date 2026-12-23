@@ -43,7 +43,7 @@ public final class DashboardService {
 
     public DashboardSnapshot snapshot() {
         List<EmergencyCall> calls = emergencies.findAll();
-        List<Hospital> hospitalList = hospitals.findAll();
+        List<Hospital> hospitalList = hospitals.findAllHospitals();
         List<Patient> patientList = patients.findAll();
         List<Road> roadList = roads.findAll();
         List<TrafficSignal> signalList = signals.findAll();

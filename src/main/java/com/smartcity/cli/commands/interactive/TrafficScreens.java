@@ -18,11 +18,11 @@ public final class TrafficScreens {
     public static TuiScreen menu(TuiContext context) {
         TuiTheme style = ScreenSupport.style(context);
         return new MenuScreen("Traffic Management", List.of(
-                MenuItem.of("View Traffic Signals", "Browse registered signals",
+                MenuItem.of("View Traffic Signals", "View traffic signals, phases, vehicle counts and green timing",
                         () -> ScreenResult.push(signalsTable(context, style))),
-                MenuItem.of("Register Traffic Signal", "Add a signal and its green timing",
+                MenuItem.of("Register Traffic Signal", "Register a signal with location, phase and green duration bounds",
                         () -> ScreenResult.push(registerForm(context, style))),
-                MenuItem.of("Optimize Traffic", "Signal optimization (planned)",
+                MenuItem.of("Optimize Traffic", "Optimize green durations (available in a later phase)",
                         () -> ScreenResult.push(PlannedScreens.info(
                                 "Optimize Traffic",
                                 "Optimize green durations from vehicle and waiting-time measurements.",
@@ -32,7 +32,7 @@ public final class TrafficScreens {
                                         "Persist the optimized timing"),
                                 "traffic",
                                 style))),
-                MenuItem.of("Compare Strategies", "Compare optimization strategies (planned)",
+                MenuItem.of("Compare Strategies", "Compare strategies on the same signal data (later phase)",
                         () -> ScreenResult.push(PlannedScreens.info(
                                 "Compare Traffic Strategies",
                                 "Compare two signal strategies on the same traffic snapshot.",

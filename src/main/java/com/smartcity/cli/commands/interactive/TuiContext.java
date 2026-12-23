@@ -30,7 +30,6 @@ public record TuiContext(
         EmergencyService emergencies,
         EmergencyDispatchService dispatches,
         HospitalService hospitals,
-        PatientService patients,
         HospitalAdmissionService admissions,
         RoadService roads,
         TrafficSignalService signals,
@@ -47,7 +46,6 @@ public record TuiContext(
         Objects.requireNonNull(emergencies, "emergencies");
         Objects.requireNonNull(dispatches, "dispatches");
         Objects.requireNonNull(hospitals, "hospitals");
-        Objects.requireNonNull(patients, "patients");
         Objects.requireNonNull(admissions, "admissions");
         Objects.requireNonNull(roads, "roads");
         Objects.requireNonNull(signals, "signals");

@@ -61,7 +61,7 @@ class DomainServicesTest {
         TrafficSignalRepository signalRepository = new JsonTrafficSignalRepository(fileStore, layout);
 
         emergencies = new EmergencyService(emergencyRepository);
-        hospitals = new HospitalService(hospitalRepository);
+        hospitals = new HospitalService(hospitalRepository, patientRepository);
         patients = new PatientService(patientRepository);
         roads = new RoadService(roadRepository);
         signals = new TrafficSignalService(signalRepository);

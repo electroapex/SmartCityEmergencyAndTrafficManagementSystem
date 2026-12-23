@@ -3,47 +3,47 @@ package com.smartcity.cli.formatters;
 import picocli.CommandLine.Help;
 
 /**
- * Premium multi-color theme for the SmartCity Command Center console.
+ * Blue-free, high-contrast premium theme for the SmartCity console.
  *
- * <p>Central palette used by every screen. Screens must use these roles rather
- * than emitting ANSI codes directly. Colors are restored to the base canvas
- * after each styled segment so nested cells keep their correct background.</p>
+ * <p>Emerald and warm accents on a charcoal/graphite canvas, with crisp
+ * off-white text. Blue and cyan families are deliberately excluded so every
+ * label, badge and selected row is legible on standard terminals.</p>
  */
 public final class TuiTheme {
 
-    public static final String CANVAS = "#0B1220";
-    public static final String PANEL = "#111C2E";
-    public static final String PANEL_ALT = "#162438";
-    public static final String HEADER = "#14243D";
-    public static final String FOOTER = "#101A2B";
-    public static final String BORDER = "#2A405C";
-    public static final String BORDER_BRIGHT = "#4E82B8";
-    public static final String TEXT = "#EAF2FF";
-    public static final String TEXT_SECONDARY = "#9FB3CC";
-    public static final String TEXT_MUTED = "#6C86A4";
+    public static final String CANVAS = "#0F1419";
+    public static final String PANEL = "#171E26";
+    public static final String PANEL_ALT = "#1F2832";
+    public static final String HEADER = "#1B2621";
+    public static final String FOOTER = "#141B22";
+    public static final String BORDER = "#33423C";
+    public static final String BORDER_BRIGHT = "#34D399";
+    public static final String TEXT = "#F2F6F3";
+    public static final String TEXT_SECONDARY = "#C4D1C8";
+    public static final String TEXT_MUTED = "#8FA398";
 
-    public static final String ACCENT = "#38BDF8";
-    public static final String SELECTED_BG = "#1B3A5C";
-    public static final String HIGHLIGHT_BG = "#244E78";
+    public static final String ACCENT = "#34D399";
+    public static final String SELECTED_BG = "#1E4031";
+    public static final String HIGHLIGHT_BG = "#26543F";
     public static final String SUCCESS = "#34D399";
     public static final String WARNING = "#FBBF24";
     public static final String ERROR = "#FB7185";
-    public static final String INFO = "#60A5FA";
     public static final String CRITICAL = "#F43F5E";
-    public static final String VIOLET = "#A78BFA";
+    public static final String VIOLET = "#C084FC";
     public static final String TEAL = "#2DD4BF";
     public static final String AMBER = "#F59E0B";
+    public static final String LIME = "#A3E635";
 
     private static final String BOLD = "\u001B[1m";
     private static final String RESET_BOLD = "\u001B[22m";
     private static final String RESET_FOREGROUND = "\u001B[39m";
 
     private final boolean enabled;
-    private final Background background;
+    private final Sgr canvas;
 
     public TuiTheme(boolean enabled) {
         this.enabled = enabled;
-        this.background = enabled ? Background.truecolor(CANVAS) : Background.none();
+        this.canvas = Sgr.foreground(CANVAS);
     }
 
     public boolean enabled() {
@@ -51,7 +51,7 @@ public final class TuiTheme {
     }
 
     public String enter() {
-        return background.on();
+        return enabled ? canvas.on() : "";
     }
 
     public String exit() {
@@ -86,10 +86,6 @@ public final class TuiTheme {
         return foreground(text, SUCCESS);
     }
 
-    public String cyan(String text) {
-        return foreground(text, INFO);
-    }
-
     public String accent(String text) {
         return foreground(text, ACCENT);
     }
@@ -104,6 +100,10 @@ public final class TuiTheme {
 
     public String amber(String text) {
         return foreground(text, AMBER);
+    }
+
+    public String lime(String text) {
+        return foreground(text, LIME);
     }
 
     public String critical(String text) {
@@ -163,11 +163,11 @@ public final class TuiTheme {
     }
 
     public String infoBadge(String text) {
-        return segment(text, INFO, PANEL_ALT, true);
+        return segment(text, LIME, PANEL_ALT, true);
     }
 
     /**
-     * Picocli help palette built from the same theme.
+     * Picocli help palette built from the same emerald/warm theme.
      */
     public static Help.ColorScheme helpColorScheme(boolean enabled) {
         if (!enabled) {
@@ -175,7 +175,7 @@ public final class TuiTheme {
         }
         return new Help.ColorScheme.Builder(Help.Ansi.ON)
                 .commands(helpStyle(ACCENT))
-                .options(helpStyle(INFO))
+                .options(helpStyle(LIME))
                 .parameters(helpStyle(WARNING))
                 .optionParams(helpStyle(TEXT_SECONDARY))
                 .errors(helpStyle(ERROR))
@@ -183,7 +183,7 @@ public final class TuiTheme {
     }
 
     private static Help.Ansi.IStyle helpStyle(String hex) {
-        Background foreground = Background.truecolor(hex);
+        Sgr foreground = Sgr.foreground(hex);
         return new Help.Ansi.IStyle() {
             @Override
             public String on() {
@@ -201,14 +201,14 @@ public final class TuiTheme {
         if (!enabled) {
             return text;
         }
-        return BOLD + Background.truecolor(hex).on() + text + RESET_BOLD + RESET_FOREGROUND;
+        return BOLD + Sgr.foreground(hex).on() + text + RESET_BOLD + RESET_FOREGROUND;
     }
 
     private String foreground(String text, String hex) {
         if (!enabled) {
             return text;
         }
-        return Background.truecolor(hex).on() + text + RESET_FOREGROUND;
+        return Sgr.foreground(hex).on() + text + RESET_FOREGROUND;
     }
 
     private String segment(String text, String foregroundHex, String backgroundHex, boolean bold) {
@@ -219,10 +219,10 @@ public final class TuiTheme {
         if (bold) {
             result.append(BOLD);
         }
-        result.append(Background.truecolor(foregroundHex).on());
-        result.append(Background.truecolor(backgroundHex).on());
+        result.append(Sgr.foreground(foregroundHex).on());
+        result.append(Sgr.background(backgroundHex).on());
         result.append(text);
-        result.append(background.on());
+        result.append(canvas.on());
         result.append(RESET_FOREGROUND);
         if (bold) {
             result.append(RESET_BOLD);
@@ -230,15 +230,15 @@ public final class TuiTheme {
         return result.toString();
     }
 
-    /** ANSI SGR foreground/background builder for hex colors. */
-    private record Background(String on) {
+    /** ANSI SGR builder for hex colors. */
+    private record Sgr(String on) {
 
-        static Background none() {
-            return new Background("");
+        static Sgr foreground(String hex) {
+            return new Sgr("\u001B[38;2;" + rgb(hex) + "m");
         }
 
-        static Background truecolor(String hex) {
-            return new Background("\u001B[38;2;" + rgb(hex) + "m");
+        static Sgr background(String hex) {
+            return new Sgr("\u001B[48;2;" + rgb(hex) + "m");
         }
 
         private static String rgb(String hex) {

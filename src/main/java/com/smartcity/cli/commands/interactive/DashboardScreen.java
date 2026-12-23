@@ -65,7 +65,7 @@ public final class DashboardScreen implements TuiScreen {
         lines.add(kpi("Hospitals", Integer.toString(snapshot.hospitals()), theme.teal("●"), theme));
         lines.add(kpi("Available Beds", snapshot.availableBeds() + "/" + snapshot.totalBeds(), theme.green("●"), theme));
         lines.add(kpi("Registered Patients", Integer.toString(snapshot.patients()), theme.violet("●"), theme));
-        lines.add(kpi("Road Segments", Integer.toString(snapshot.roads()), theme.cyan("●"), theme));
+        lines.add(kpi("Road Segments", Integer.toString(snapshot.roads()), theme.lime("●"), theme));
         lines.add(kpi("Active Closures", Long.toString(snapshot.roadClosures()), theme.red("●"), theme));
         lines.add(kpi("Traffic Signals", Integer.toString(snapshot.trafficSignals()), theme.yellow("●"), theme));
         lines.add("");
@@ -94,11 +94,6 @@ public final class DashboardScreen implements TuiScreen {
         if (showCounter) {
             rows = available - 1;
         }
-        if (selected < scrollOffset) {
-            scrollOffset = selected;
-        } else if (selected >= scrollOffset + rows) {
-            scrollOffset = selected - rows + 1;
-        }
         int maximum = Math.max(0, items.size() - rows);
         scrollOffset = Math.max(0, Math.min(scrollOffset, maximum));
 
@@ -109,16 +104,17 @@ public final class DashboardScreen implements TuiScreen {
             }
             MenuItem item = items.get(index);
             boolean isSelected = index == selected;
-            String marker = isSelected ? "▸ " : "  ";
             String badge = moduleBadge(index);
+            String marker = isSelected ? "▸ " : "  ";
             String labelText = marker + badge + "  " + item.label();
             String label = isSelected
                     ? theme.selected(TextWidth.truncate(labelText, width))
                     : TextWidth.truncate(labelText, width);
             lines.add(label);
-            if (isSelected && height - lines.size() > 1) {
-                lines.add(theme.infoBadge("   " + TextWidth.truncate(item.description(), width - 6)));
-            }
+            String description = "      " + item.description();
+            lines.add(isSelected
+                    ? theme.infoBadge(" " + TextWidth.truncate(description, width - 2))
+                    : theme.secondary(TextWidth.truncate(description, width)));
         }
         if (showCounter) {
             lines.add(theme.dim("  ── " + (scrollOffset + 1) + "–"
@@ -131,7 +127,7 @@ public final class DashboardScreen implements TuiScreen {
         return switch (index) {
             case 0 -> theme.critical("[EMR]");
             case 1 -> theme.teal("[HOS]");
-            case 2 -> theme.cyan("[ROA]");
+            case 2 -> theme.lime("[ROA]");
             case 3 -> theme.violet("[RTE]");
             case 4 -> theme.amber("[COM]");
             case 5 -> theme.yellow("[TRF]");

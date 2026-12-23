@@ -5,9 +5,10 @@ Management System** - a Data Structures and Algorithms project built as a
 professional Java CLI with an optional full-screen interactive console, not a
 numbered menu or GUI.
 
-**Current status:** Phase 05 (Emergency Dispatch Management) is complete: custom
-min-heap dispatch queue, restart recovery, heap inspection, benchmarking and the
-themed interactive console. Phase 06 has not been started.
+**Current status:** Phase 06 (Hospital & Patient Management with custom AVL
+Tree) is complete: all four rotations, AVL-backed admission/discharge,
+consistency transactions, restart recovery and themed interactive screens.
+Phase 07 has not been started.
 
 ---
 
@@ -384,37 +385,44 @@ default tree is:
 - The cache metadata file stores metadata only; it is not the LRU cache. The
   cache itself (custom HashMap + doubly linked list) comes later.
 
-### Premium theme palette (locked for all future phases)
+### Premium blue-free theme palette (locked for all future phases)
 
 All TUI colors come from `cli/formatters/TuiTheme`. Screens never emit raw ANSI
-codes; they request roles from this central palette. The same theme applies to
-every module in every future phase.
+codes; they request roles from this central palette. Blue and cyan families are
+excluded because they are not legible on standard terminals. The same theme
+applies to every module in every future phase.
 
 | Role | Color |
 | --- | --- |
-| Canvas / background | `#0B1220` |
-| Panel | `#111C2E` |
-| Alternate panel / badges | `#162438` |
-| Header band | `#14243D` |
-| Footer band | `#101A2B` |
-| Border | `#2A405C` |
-| Bright border | `#4E82B8` |
-| Primary / secondary / muted text | `#EAF2FF` / `#9FB3CC` / `#6C86A4` |
-| Accent / selection text | `#38BDF8` |
-| Selected row background | `#1B3A5C` |
-| Highlight background | `#244E78` |
+| Canvas / background | `#0F1419` |
+| Panel | `#171E26` |
+| Alternate panel / badges | `#1F2832` |
+| Header band | `#1B2621` |
+| Footer band | `#141B22` |
+| Border | `#33423C` |
+| Bright border / emerald accent | `#34D399` |
+| Primary / secondary / muted text | `#F2F6F3` / `#C4D1C8` / `#8FA398` |
+| Selected row background | `#1E4031` |
+| Highlight background | `#26543F` |
 | Success | `#34D399` |
 | Warning | `#FBBF24` |
 | Error | `#FB7185` |
-| Info | `#60A5FA` |
 | Critical | `#F43F5E` |
-| Violet | `#A78BFA` |
+| Violet | `#C084FC` |
 | Teal | `#2DD4BF` |
 | Amber | `#F59E0B` |
+| Lime (secondary badge) | `#A3E635` |
 
 `TuiFrameRenderer` draws the rounded frame, header/footer bands and breadcrumbs;
 `TuiPanel` provides titled section boxes; `TuiTheme.helpColorScheme` applies the
 same palette to Picocli help.
+
+Layout standards:
+
+- Every menu option has a maintained description shown beneath the option on
+  every row, not only when selected.
+- Tables use boxed borders (`┌─┬─┐`), proportional column widths based on
+  content, a pagination bar with record ranges, and empty-state messages.
 
 ### Emergency dispatch min-heap (Phase 05)
 
@@ -456,6 +464,36 @@ then repairs the heap in `O(log n)`.
 extraction) on identical datasets of 100, 1,000 and 10,000 calls. It measures
 insertion, extraction and total time from real executions; the Benchmark
 Analysis screen runs it on demand.
+
+### Hospital AVL tree (Phase 06)
+
+`HospitalAVLTree` is a hand-written AVL tree keyed by patient ID. No
+`TreeMap`, `TreeSet` or built-in balanced tree is used. Each `Node` holds the
+patient ID, patient data, left/right children, height and balance factor
+(`height(left) - height(right)`).
+
+- Operations: `insert`, `search`, `remove`, `inOrder`, `preOrder`, `postOrder`,
+  `height`, `balanceFactor`, `isValidAvl`, `nodes`.
+- Four independent rotation helpers: `rotateRight` (LL), `rotateLeft` (RR),
+  `rotateLeftRight` (LR), `rotateRightLeft` (RL).
+- `HospitalService` rebuilds the tree from persisted active patients on startup;
+  the JSON repository remains the source of truth and the tree's node structure
+  is never persisted.
+- Admission and discharge update patient status and hospital bed availability
+  inside a `RepositoryTransaction` before mutating the tree.
+
+| Operation | Complexity |
+| --- | --- |
+| Search | O(log n) |
+| Insert | O(log n) |
+| Delete | O(log n) |
+| Traversal | O(n) |
+
+An AVL tree enforces `|balanceFactor| <= 1` at every node, bounding height by
+approximately `1.44 log2(n+2)`. Search, insert and delete therefore touch at
+most that many levels; any imbalance is repaired by at most two rotations per
+insertion or O(log n) rotations per deletion. Full traversal visits each node
+once.
 
 ---
 
@@ -594,6 +632,11 @@ call, filtered listing, dispatch-next confirmation, cancellation by ID,
 history, priority-queue overview, heap-structure inspection and benchmark
 analysis.
 
+Hospital Management is the Phase 06 console: overview metrics, register/view/
+search/update/delete hospitals, patient admission/search/view/update/discharge,
+bed availability and AVL Tree Inspection with node heights, balance factors,
+parent/child relationships and a textual tree.
+
 ### Navigation keys
 
 | Key | Action |
@@ -681,37 +724,40 @@ The suite covers:
 - dispatch recovery: heap/repository synchronization, FIFO ties, pending-only
   rebuild after restart, cancellation and legacy sequence normalization;
 - benchmark analytics: per-size real measurements and deterministic datasets;
-- theme: exact reference palette values and RGB escape sequences.
+- theme: premium multi-color palette values and RGB escape sequences;
+- custom AVL tree: all four rotations, insertion/deletion cases, traversals,
+  balance factors and validation under a 200-node deletion workload;
+- hospital/patient services: capacity checks, admission/discharge transaction
+  rollback, hospital CRUD, search/overview and AVL rebuild after restart.
 
-Current result: **252 tests, 0 failures**.
+Current result: **273 tests, 0 failures**.
 
 ---
 
-## 12. Phase 05 scope
+## 12. Phase 06 scope
 
 Implemented:
 
-- hand-written array-backed `EmergencyMinHeap` with insert, extract-min,
-  peek-min, heapify, arbitrary removal, clear, dynamic resizing, bubble-up,
-  bubble-down and swap;
-- `EmergencyOrdering` (priority level, then FIFO arrival sequence);
-- persisted `EmergencyCall.arrivalSequence` with legacy-data normalization;
-- `EmergencyDispatchService` that rebuilds the heap from pending JSON records
-  on startup, dispatches the minimum, cancels with heap repair, and keeps heap
-  and repository synchronized;
-- Emergency Management console with the dispatch overview, add form, filtered
-  and paginated listing, dispatch confirmation, cancellation, history,
-  priority-queue overview, heap-structure inspection and benchmark analysis;
-- `EmergencyBenchmark` comparing the heap with an array-based queue at 100,
-  1,000 and 10,000 calls using real measured timings;
-- centralized `TuiTheme` using the exact reference navy/emerald palette across
-  every console screen;
-- 252 unit and integration tests.
+- hand-written `HospitalAVLTree` keyed by patient ID with distinct LL, RR, LR
+  and RL rotation helpers, in-order/pre-order/post-order traversals, height,
+  balance factor and AVL validation; no built-in balanced tree;
+- `HospitalService` with hospital registration/update/delete, patient
+  registration/admission/discharge/update, search and overview;
+- admission/discharge apply patient and bed changes in a
+  `RepositoryTransaction`, then keep the AVL tree consistent;
+- AVL tree rebuilt from persisted active patients on startup; the tree's node
+  structure is never persisted as the source of truth;
+- Hospital Management console with overview metrics, register/view/search/
+  update/delete hospital screens, patient management screens, bed availability
+  and AVL Tree Inspection (heights, balance factors, parent/child links and a
+  textual tree);
+- premium multi-color theme preserved across every screen;
+- 273 unit and integration tests.
 
 Deliberately deferred:
 
-- AVL trees, graph algorithms, Dijkstra, A*, Huffman coding and the LRU cache;
+- graph algorithms, Dijkstra, A*, Huffman coding and the LRU cache;
 - the remaining planned business commands;
 - analytics and simulation beyond the emergency benchmark.
 
-Phase 06 is not started.
+Phase 07 is not started.

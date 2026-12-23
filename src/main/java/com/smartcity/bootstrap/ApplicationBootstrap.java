@@ -199,7 +199,8 @@ public final class ApplicationBootstrap implements AutoCloseable {
         container.register(EmergencyDispatchService.class, () -> new EmergencyDispatchService(
                 container.resolve(EmergencyService.class)));
         container.register(HospitalService.class, () -> new HospitalService(
-                container.resolve(HospitalRepository.class)));
+                container.resolve(HospitalRepository.class),
+                container.resolve(PatientRepository.class)));
         container.register(PatientService.class, () -> new PatientService(
                 container.resolve(PatientRepository.class)));
         container.register(RoadService.class, () -> new RoadService(
