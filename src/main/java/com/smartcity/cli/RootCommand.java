@@ -1,6 +1,7 @@
 package com.smartcity.cli;
 
 import com.smartcity.cli.commands.BaseCommand;
+import com.smartcity.cli.commands.ConsoleLauncher;
 import com.smartcity.cli.commands.algorithms.AlgorithmsCommand;
 import com.smartcity.cli.commands.benchmark.BenchmarkCommand;
 import com.smartcity.cli.commands.cache.CacheCommand;
@@ -14,6 +15,8 @@ import com.smartcity.cli.commands.route.RouteCommand;
 import com.smartcity.cli.commands.system.SystemCommand;
 import com.smartcity.cli.commands.traffic.TrafficCommand;
 import com.smartcity.cli.formatters.Output;
+import com.smartcity.cli.formatters.TuiTheme;
+import com.smartcity.common.exceptions.InteractiveException;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -64,9 +67,11 @@ import java.util.concurrent.Callable;
 public final class RootCommand extends BaseCommand implements Callable<Integer> {
 
     private final Output output;
+    private final ConsoleLauncher consoleLauncher;
 
-    public RootCommand(Output output) {
+    public RootCommand(Output output, ConsoleLauncher consoleLauncher) {
         this.output = Objects.requireNonNull(output, "output");
+        this.consoleLauncher = Objects.requireNonNull(consoleLauncher, "consoleLauncher");
     }
 
     @Option(names = {"-V", "--version"}, versionHelp = true, description = "Print version information and exit.")
@@ -90,15 +95,19 @@ public final class RootCommand extends BaseCommand implements Callable<Integer> 
     public void applyGlobalOptions() {
         if (noColor) {
             output.setColorEnabled(false);
-            spec.commandLine().setColorScheme(
-                    CommandLine.Help.defaultColorScheme(CommandLine.Help.Ansi.OFF));
+            spec.commandLine().setColorScheme(TuiTheme.helpColorScheme(false));
         }
         output.setVerbose(verbose);
     }
 
     @Override
     public Integer call() {
-        spec.commandLine().usage(output.out());
-        return ExitCodes.OK;
+        try {
+            return consoleLauncher.launch();
+        } catch (InteractiveException exception) {
+            output.warning(exception.getMessage());
+            spec.commandLine().usage(output.out());
+            return ExitCodes.OK;
+        }
     }
 }

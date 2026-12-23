@@ -15,6 +15,9 @@ done
 PROJECT_ROOT=$(CDPATH= cd -P "$(dirname "$SOURCE")/.." && pwd)
 JAR=$PROJECT_ROOT/target/smartcity.jar
 
+SMARTCITY_HOME=${SMARTCITY_HOME:-$PROJECT_ROOT}
+export SMARTCITY_HOME
+
 if [ ! -f "$JAR" ]; then
     printf 'error: %s not found.\nBuild it with: cd "%s" && ./mvnw -DskipTests package\n' \
         "$JAR" "$PROJECT_ROOT" >&2

@@ -23,14 +23,13 @@ class ConfigLoaderTest {
     private final ConfigLoader loader = new ConfigLoader(new ObjectMapper());
 
     @Test
-    void usesXdgDefaultsWhenNothingIsConfigured() {
+    void usesProjectDataAndXdgConfigDefaults() {
         ApplicationConfig config = loader.load(Map.of(), home);
 
         assertEquals(home.resolve(".config/smartcity/config.json").toAbsolutePath().normalize(),
                 config.configFile());
         assertFalse(config.configFileLoaded());
-        assertEquals(home.resolve(".local/share/smartcity").toAbsolutePath().normalize(),
-                config.dataDirectory());
+        assertEquals(Path.of("data").toAbsolutePath().normalize(), config.dataDirectory());
         assertEquals(config.dataDirectory().resolve("backups"), config.backupDirectory());
         assertEquals(home.resolve(".local/state/smartcity/logs").toAbsolutePath().normalize(),
                 config.logDirectory());
@@ -95,18 +94,28 @@ class ConfigLoaderTest {
     }
 
     @Test
-    void xdgEnvironmentOverridesDefaultLocations() {
+    void xdgEnvironmentOverridesConfigAndLogLocations() {
         ApplicationConfig config = loader.load(Map.of(
                 "XDG_CONFIG_HOME", home.resolve("cfg").toString(),
-                "XDG_DATA_HOME", home.resolve("dat").toString(),
                 "XDG_STATE_HOME", home.resolve("state").toString()), home);
 
         assertEquals(home.resolve("cfg/smartcity/config.json").toAbsolutePath().normalize(),
                 config.configFile());
-        assertEquals(home.resolve("dat/smartcity").toAbsolutePath().normalize(),
-                config.dataDirectory());
+        assertEquals(Path.of("data").toAbsolutePath().normalize(), config.dataDirectory());
         assertEquals(home.resolve("state/smartcity/logs").toAbsolutePath().normalize(),
                 config.logDirectory());
+    }
+
+    @Test
+    void smartCityHomeControlsTheDefaultDataDirectory() {
+        Path project = home.resolve("project");
+
+        ApplicationConfig config = loader.load(
+                Map.of(ConfigLoader.ENV_HOME, project.toString()), home);
+
+        assertEquals(project.resolve("data").toAbsolutePath().normalize(), config.dataDirectory());
+        assertEquals(project.resolve("data/backups").toAbsolutePath().normalize(),
+                config.backupDirectory());
     }
 
     @Test

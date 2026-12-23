@@ -96,6 +96,25 @@ public final class BackupService {
         throw new DataAccessException("Backup not found: " + path);
     }
 
+    /**
+     * Lists restorable backups (directories and .zip archives), newest first.
+     */
+    public List<Path> listBackups() {
+        initializer.initialize();
+        Path backups = layout.backupsDirectory();
+        try (Stream<Path> entries = Files.list(backups)) {
+            return entries
+                    .filter(path -> Files.isDirectory(path)
+                            || path.getFileName().toString().endsWith(".zip"))
+                    .filter(path -> !path.getFileName().toString().startsWith("."))
+                    .sorted(Comparator.reverseOrder())
+                    .toList();
+        } catch (IOException exception) {
+            throw new DataAccessException(
+                    "Unable to list backups in " + backups + ": " + exception.getMessage(), exception);
+        }
+    }
+
     public void extract(BackupInspection inspection, Path stagingDirectory) {
         Objects.requireNonNull(inspection, "inspection");
         Objects.requireNonNull(stagingDirectory, "stagingDirectory");

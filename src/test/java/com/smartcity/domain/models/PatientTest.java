@@ -54,6 +54,18 @@ class PatientTest {
     }
 
     @Test
+    void patientStatusDistinguishesRegistrationFromAdmission() {
+        Patient registered = new Patient(
+                "P-001", "Sara", 5, "H-001", ADMITTED_AT, PatientStatus.REGISTERED);
+
+        assertFalse(registered.status().isActive());
+        assertTrue(PatientStatus.ADMITTED.isActive());
+        assertTrue(PatientStatus.UNDER_TREATMENT.isActive());
+        assertFalse(PatientStatus.DISCHARGED.isActive());
+        assertFalse(PatientStatus.TRANSFERRED.isActive());
+    }
+
+    @Test
     void withersCreateUpdatedCopies() {
         Patient original = patient(5);
 

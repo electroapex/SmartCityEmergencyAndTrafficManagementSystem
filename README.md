@@ -2,13 +2,12 @@
 
 Enterprise-grade command-line foundation for the **SmartCity Emergency & Traffic
 Management System** - a Data Structures and Algorithms project built as a
-professional Java CLI with an optional full-screen command browser, not a
+professional Java CLI with an optional full-screen interactive console, not a
 numbered menu or GUI.
 
-**Current status:** Phase 04 (JSON persistence and storage engine) is complete.
-Repositories, atomic JSON file I/O, backup/restore, the storage-backed list/data
-commands, structured help and the interactive command browser are implemented
-and tested. DSA algorithms remain deferred.
+**Current status:** Phase 05 (Emergency Dispatch Management) is complete: custom
+min-heap dispatch queue, restart recovery, heap inspection, benchmarking and the
+themed interactive console. Phase 06 has not been started.
 
 ---
 
@@ -21,7 +20,7 @@ and tested. DSA algorithms remain deferred.
 | CLI framework        | Picocli 4.7                              |
 | JSON                 | Jackson Databind                         |
 | Logging              | SLF4J + Logback                          |
-| Interactive UI       | JLine 3 (inline prompts + optional full-screen command browser) |
+| Interactive UI       | JLine 3 (inline prompts + full-screen dashboard console) |
 | Testing              | JUnit 5                                  |
 
 No GUI, Swing, JavaFX or Lanterna is used. The optional full-screen command
@@ -102,7 +101,7 @@ smartcity data export -o city-data.json
 smartcity data backup --label before-upgrade
 smartcity data restore --source backups/backup-20261223-120000 --dry-run
 
-# Full-screen command browser (optional)
+# Interactive dashboard console
 smartcity interactive
 ```
 
@@ -166,7 +165,7 @@ smartcity
 └── interactive
 ```
 
-`interactive` opens the full-screen command browser. It is an optional
+`interactive` opens the full-screen dashboard console. It is an optional
 companion to the direct commands, not a replacement for them.
 
 ### Global options
@@ -257,7 +256,7 @@ data
   restore   -s|--source PATH [--dry-run]
 
 interactive
-  (no command options)              Full-screen command browser
+  (no command options)              Full-screen dashboard console
 ```
 
 Enumerated values:
@@ -299,7 +298,7 @@ Main
 | `cli`                          | Root command, exit codes, version provider, error handlers            |
 | `cli.commands`                 | Command tree, shared command bases, cross-field validation           |
 | `cli.commands.options`         | Reusable option mixins (paging, seed, output format)                  |
-| `cli.commands.interactive`     | Full-screen command browser (JLine + ANSI, alternate screen)          |
+| `cli.commands.interactive`     | Dashboard console: screen stack, menus, forms, tables, confirmations  |
 | `cli.formatters`               | Console output, ANSI styling, tables, lists, key-value, summaries, JSON |
 | `cli.validation`               | Reusable option converters (IDs, text, numbers, dates)               |
 | `cli.interactive`              | Shared terminal key reader + inline JLine prompts                      |
@@ -336,8 +335,8 @@ transitions return new instances (`withStatus`, `withAvailableBeds`,
 
 | Area | Types | Key rules |
 | --- | --- | --- |
-| Emergency | `EmergencyCall`, `EmergencyPriority`, `EmergencyStatus` | Numeric priorities `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with a `BY_URGENCY` comparator for min-heaps; statuses `PENDING`, `DISPATCHED`, `COMPLETED`, `CANCELLED`; terminal states via `isTerminal()`. |
-| Hospital | `Hospital`, `HospitalStatus`, `Patient`, `PatientStatus` | `0 <= availableBeds <= totalBeds`; emergency capacity `<= totalBeds`; severity `1..10`; patient states `ADMITTED`, `UNDER_TREATMENT`, `DISCHARGED`, `TRANSFERRED`. |
+| Emergency | `EmergencyCall`, `EmergencyPriority`, `EmergencyStatus` | Numeric priorities `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with a `BY_URGENCY` comparator for min-heaps; statuses `PENDING`, `DISPATCHED`, `COMPLETED`, `CANCELLED`; terminal states via `isTerminal()`; `arrivalSequence` is the persisted FIFO tie-breaker. |
+| Hospital | `Hospital`, `HospitalStatus`, `Patient`, `PatientStatus` | `0 <= availableBeds <= totalBeds`; emergency capacity `<= totalBeds`; severity `1..10`; patient states `REGISTERED` (no bed), `ADMITTED`, `UNDER_TREATMENT`, `DISCHARGED`, `TRANSFERRED`. |
 | Road network | `Road`, `CityArea`, `RoadStatus` | 12 Lahore areas; distance > 0 km; travel time > 0 min; optional positive traffic weight; bidirectional unless `oneWay`; `connects(from, to)` honours direction. |
 | Traffic | `TrafficSignal`, `TrafficPhase`, `TrafficTiming`, `TrafficOptimizationResult` | Current green time must be within `[minimum, maximum]`; vehicle and waiting counts are non-negative. |
 | Communication | `CompressedMessage`, `CharacterFrequency`, `CompressionStatistics` | Binary bit string; exact frequency table; positive sizes; ratio = original / compressed; no Huffman logic yet. |
@@ -346,8 +345,10 @@ transitions return new instances (`withStatus`, `withAvailableBeds`,
 
 ### JSON persistence engine (Phase 04)
 
-The storage root is `ApplicationConfig.dataDirectory` (configurable via the JSON
-configuration file or `SMARTCITY_DATA_DIR`). The default tree is:
+The storage root is `ApplicationConfig.dataDirectory`. It defaults to
+`$SMARTCITY_HOME/data` (`./data` when `SMARTCITY_HOME` is unset) and is
+configurable via the JSON configuration file or `SMARTCITY_DATA_DIR`. The
+default tree is:
 
 ```text
 <data>/
@@ -383,6 +384,79 @@ configuration file or `SMARTCITY_DATA_DIR`). The default tree is:
 - The cache metadata file stores metadata only; it is not the LRU cache. The
   cache itself (custom HashMap + doubly linked list) comes later.
 
+### Premium theme palette (locked for all future phases)
+
+All TUI colors come from `cli/formatters/TuiTheme`. Screens never emit raw ANSI
+codes; they request roles from this central palette. The same theme applies to
+every module in every future phase.
+
+| Role | Color |
+| --- | --- |
+| Canvas / background | `#0B1220` |
+| Panel | `#111C2E` |
+| Alternate panel / badges | `#162438` |
+| Header band | `#14243D` |
+| Footer band | `#101A2B` |
+| Border | `#2A405C` |
+| Bright border | `#4E82B8` |
+| Primary / secondary / muted text | `#EAF2FF` / `#9FB3CC` / `#6C86A4` |
+| Accent / selection text | `#38BDF8` |
+| Selected row background | `#1B3A5C` |
+| Highlight background | `#244E78` |
+| Success | `#34D399` |
+| Warning | `#FBBF24` |
+| Error | `#FB7185` |
+| Info | `#60A5FA` |
+| Critical | `#F43F5E` |
+| Violet | `#A78BFA` |
+| Teal | `#2DD4BF` |
+| Amber | `#F59E0B` |
+
+`TuiFrameRenderer` draws the rounded frame, header/footer bands and breadcrumbs;
+`TuiPanel` provides titled section boxes; `TuiTheme.helpColorScheme` applies the
+same palette to Picocli help.
+
+### Emergency dispatch min-heap (Phase 05)
+
+`EmergencyMinHeap` is a hand-written binary min-heap in `algorithms/`:
+
+- array-backed with dynamic resizing;
+- `insert`, `extractMin`, `peekMin`, `heapify`, `remove`, `clear`, `isEmpty`, `size`;
+- private bubble-up, bubble-down and swap operations;
+- index formulas `parent=(i-1)/2`, `left=2i+1`, `right=2i+2`.
+
+`EmergencyOrdering` compares priority level first (lower is more urgent), then
+arrival sequence, which preserves FIFO among equal priorities.
+
+Persistence and recovery:
+
+- `EmergencyCall` stores `arrivalSequence` in JSON.
+- `EmergencyDispatchService` rebuilds the heap from `PENDING` records on startup;
+  dispatched and cancelled records are never reinserted.
+- Legacy records without a sequence are normalized once by creation time.
+- Adding saves then inserts; dispatching updates status before extracting;
+  cancelling a pending call removes it with a proper heap repair.
+- The heap array is never the source of truth.
+
+| Operation | Complexity |
+| --- | --- |
+| Insert | O(log n) |
+| Extract-Min | O(log n) |
+| Peek-Min | O(1) |
+| Build Heap | O(n) |
+| Search / arbitrary remove | O(n) |
+
+Insert bubbles up at most the height of a complete binary tree, `O(log n)`.
+Extract-Min replaces the root and bubbles down the same height. Heapify
+processes the lower half of the array from the bottom, which sums to `O(n)`.
+Peek reads index 0. Finding an arbitrary call for cancellation scans the array,
+then repairs the heap in `O(log n)`.
+
+`EmergencyBenchmark` compares the heap with `ArrayEmergencyQueue` (linear-scan
+extraction) on identical datasets of 100, 1,000 and 10,000 calls. It measures
+insertion, extraction and total time from real executions; the Benchmark
+Analysis screen runs it on demand.
+
 ---
 
 ## 6. Bootstrap and dependency injection
@@ -411,17 +485,19 @@ one public constructor and let the container resolve its parameters.
 
 ## 7. Configuration
 
-### Default locations (XDG on Linux)
+### Default locations
 
 | Purpose     | Default                                             |
 | ----------- | --------------------------------------------------- |
 | Config file | `$XDG_CONFIG_HOME/smartcity/config.json`             |
-| Data        | `$XDG_DATA_HOME/smartcity`                            |
+| Data        | `$SMARTCITY_HOME/data` (`./data` when unset)          |
 | Backups     | `<data>/backups`                                     |
 | Logs        | `$XDG_STATE_HOME/smartcity/logs`                      |
 
-When the XDG variables are unset they fall back to `~/.config`, `~/.local/share`
-and `~/.local/state`.
+The launcher exports `SMARTCITY_HOME` as the project root, so data stays in
+`<project>/data` even when `smartcity` is run from another directory. Direct
+`java -jar` runs fall back to `./data`. Config and log paths still follow XDG
+defaults when their variables are unset.
 
 ### JSON configuration
 
@@ -429,9 +505,9 @@ The configuration file is optional:
 
 ```json
 {
-  "dataDirectory": "~/.local/share/smartcity",
-  "backupDirectory": "~/.local/share/smartcity/backups",
-  "logDirectory": "~/.local/state/smartcity/logs",
+  "dataDirectory": "data",
+  "backupDirectory": "data/backups",
+  "logDirectory": "logs",
   "color": "auto",
   "logLevel": "info"
 }
@@ -445,6 +521,7 @@ The configuration file is optional:
 | Variable              | Effect                                             |
 | --------------------- | -------------------------------------------------- |
 | `SMARTCITY_CONFIG`    | Configuration file path (must exist if set)        |
+| `SMARTCITY_HOME`      | Project root used for the default `data/` directory |
 | `SMARTCITY_DATA_DIR`  | Data directory                                     |
 | `SMARTCITY_BACKUP_DIR`| Backup directory                                   |
 | `SMARTCITY_LOG_DIR`   | Log directory                                      |
@@ -452,7 +529,6 @@ The configuration file is optional:
 | `SMARTCITY_LOG_LEVEL` | Log level                                          |
 | `NO_COLOR`            | Disables color unless `SMARTCITY_COLOR` overrides   |
 | `XDG_CONFIG_HOME`     | Base for the default config path                   |
-| `XDG_DATA_HOME`       | Base for the default data path                     |
 | `XDG_STATE_HOME`      | Base for the default log path                      |
 
 Precedence, lowest to highest: built-in defaults, JSON file, environment
@@ -480,46 +556,73 @@ Verbose summaries and diagnostics go to stderr; command data stays on stdout.
 
 ---
 
-## 9. Interactive navigation
+## 9. Interactive console
 
-The CLI is command-first. `smartcity interactive` opens an optional full-screen
-command browser built on JLine and ANSI terminal control:
+Running `smartcity` with no arguments opens the dashboard when a terminal is
+attached; otherwise it prints help. The console can also be opened explicitly:
 
 ```bash
 smartcity interactive
 smartcity --no-color interactive
 ```
 
-Keys:
+The dashboard shows live emergency, hospital, patient, road and traffic counts,
+recent activity, and twelve modules:
+
+1. Emergency Management
+2. Hospital Management
+3. Road Network Management
+4. Route Optimization
+5. Communication & Compression
+6. Traffic Management
+7. LRU Cache Management
+8. Algorithm Operations
+9. Performance Benchmarks
+10. Data Management
+11. System Settings
+12. Exit Application
+
+Implemented modules open real screens backed by the Phase 04 services and
+repositories: emergency registration/dispatch/cancel, hospital registration and
+search, patient registration/admission/discharge, road add/close/reopen, traffic
+signal registration, backups, restore and export. Modules whose algorithms
+arrive later open an explicit "not available in the current development phase"
+screen rather than fabricating data.
+
+Emergency Management is the Phase 05 dispatch console: overview metrics, add
+call, filtered listing, dispatch-next confirmation, cancellation by ID,
+history, priority-queue overview, heap-structure inspection and benchmark
+analysis.
+
+### Navigation keys
 
 | Key | Action |
 | --- | --- |
-| `↑/↓` or `k/j` | Move the selection |
-| `→/Enter` or `l` | Open a command group |
-| `←/Backspace` or `b` | Go to the previous level |
-| `g` | Return to the root |
-| `/` | Search commands |
-| `Enter` | Apply the search |
-| `Esc` | Clear the search or close help |
-| `PgUp/PgDn` | Scroll the details pane |
-| `r` | Run the selected command when it has no required arguments |
-| `h` | Toggle the key-binding help |
-| `q` | Quit |
+| `↑/↓` or `k/j` | Move between options or table rows |
+| `→/Enter` or `l` | Open the selected screen |
+| `←/Backspace` or `b` | Return to the previous screen |
+| `g` | Return to the dashboard |
+| `PgUp/PgDn` | Page through menus, tables or details |
+| `Home/End` | First/last item or page |
+| `Tab/Shift+Tab` | Move between form fields |
+| `Enter` | Confirm, or move to the next form field |
+| `Esc` | Cancel the current screen or return |
+| `h` | Toggle key-binding help |
+| `q` | Quit the current menu (dashboard: exit application) |
 
-The browser shows the command tree on the left and the selected command's full
-Picocli help, options and examples on the right. Running a command temporarily
-leaves the alternate screen, executes it through a fresh command line, and
-returns after Enter. Commands with required arguments are not run from the
-browser; the status line names the required options so they can be supplied in
-the shell.
+Forms are generated per operation with required-field markers, numeric and enum
+validation, dropdown-style choice fields, Submit/Cancel buttons, and clear error
+messages. Successful writes show a confirmation screen before returning to the
+correct previous screen. Tables are paginated at eight records per page with
+first/last/next/previous navigation and empty-state messages.
 
 For future commands that need several inputs, `cli.interactive` also provides
 inline JLine prompts: up/down moves, right/enter selects, left/escape/backspace
 goes back, and `q` cancels. `PromptResult` distinguishes `VALUE`, `BACK` and
 `CANCELLED`, and `SelectionModel` is a pure, unit-tested state machine.
 
-Both interfaces are optional; neither replaces the direct command syntax and
-neither is a numbered menu.
+The direct command syntax remains available for scripting and automation. The
+console is an option-driven interface, not a numbered menu or GUI.
 
 ---
 
@@ -567,43 +670,48 @@ The suite covers:
   repository write fails;
 - end-to-end CLI persistence: data surviving application restarts, list
   commands, export, backup/restore, corruption reporting and patient admission;
-- interactive command browser: navigation model, search/back/help behavior,
-  rendered frame width, details and examples, and shared terminal key parsing.
+- domain service lifecycles: emergency dispatch/cancel, hospital registration
+  and search, patient registration, road status, traffic signals and dashboard
+  aggregation;
+- interactive console: menu navigation, forms (text/choice editing, validation,
+  cancel), paginated tables, confirmations, frame layout and truncation, text
+  wrapping, ANSI-aware width/truncation and shared terminal key parsing;
+- custom emergency min-heap: insertion, extraction, heapify, arbitrary removal,
+  resizing, empty/single-element cases and a large shuffled dataset;
+- dispatch recovery: heap/repository synchronization, FIFO ties, pending-only
+  rebuild after restart, cancellation and legacy sequence normalization;
+- benchmark analytics: per-size real measurements and deterministic datasets;
+- theme: exact reference palette values and RGB escape sequences.
 
-Current result: **194 tests, 0 failures**.
+Current result: **252 tests, 0 failures**.
 
 ---
 
-## 12. Phase 04 scope
+## 12. Phase 05 scope
 
 Implemented:
 
-- JSON persistence engine with a single file gateway, atomic writes,
-  read-before-write semantics and corruption preservation;
-- storage layout and idempotent initialization of the default data tree;
-- type-safe repository contracts and JSON implementations for emergencies,
-  hospitals, patients, roads and traffic signals;
-- strict duplicate-ID, missing-record and invalid-JSON handling;
-- multi-file repository transactions with compensating rollback, used by
-  hospital admission, transfer and discharge;
-- timestamped directory/zip backups with SHA-256 manifests, validation,
-  mandatory pre-restore safety backups and restore rollback;
-- portable data export bundles;
-- CLI integration for `emergency list`, `hospital list`, `hospital patient`,
-  `road list`, `data export`, `data backup` and `data restore`;
-- structured help layout with section headings, required-option markers and
-  per-group examples;
-- optional full-screen `interactive` command browser with search, breadcrumbs,
-  scrollable help, `r` execution for commands without required arguments, and
-  shared key handling;
-- 194 unit and integration tests.
+- hand-written array-backed `EmergencyMinHeap` with insert, extract-min,
+  peek-min, heapify, arbitrary removal, clear, dynamic resizing, bubble-up,
+  bubble-down and swap;
+- `EmergencyOrdering` (priority level, then FIFO arrival sequence);
+- persisted `EmergencyCall.arrivalSequence` with legacy-data normalization;
+- `EmergencyDispatchService` that rebuilds the heap from pending JSON records
+  on startup, dispatches the minimum, cancels with heap repair, and keeps heap
+  and repository synchronized;
+- Emergency Management console with the dispatch overview, add form, filtered
+  and paginated listing, dispatch confirmation, cancellation, history,
+  priority-queue overview, heap-structure inspection and benchmark analysis;
+- `EmergencyBenchmark` comparing the heap with an array-based queue at 100,
+  1,000 and 10,000 calls using real measured timings;
+- centralized `TuiTheme` using the exact reference navy/emerald palette across
+  every console screen;
+- 252 unit and integration tests.
 
 Deliberately deferred:
 
-- DSA implementations (min-heap, AVL tree, graph algorithms, Dijkstra, A*,
-  Huffman coding, LRU cache);
+- AVL trees, graph algorithms, Dijkstra, A*, Huffman coding and the LRU cache;
 - the remaining planned business commands;
-- the in-memory LRU cache itself (custom HashMap + doubly linked list);
-- analytics and simulation.
+- analytics and simulation beyond the emergency benchmark.
 
-Phase 05 is not started.
+Phase 06 is not started.

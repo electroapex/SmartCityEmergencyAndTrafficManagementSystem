@@ -30,6 +30,7 @@ import java.util.Objects;
 public final class ConfigLoader {
 
     public static final String ENV_CONFIG_FILE = "SMARTCITY_CONFIG";
+    public static final String ENV_HOME = "SMARTCITY_HOME";
     public static final String ENV_DATA_DIR = "SMARTCITY_DATA_DIR";
     public static final String ENV_BACKUP_DIR = "SMARTCITY_BACKUP_DIR";
     public static final String ENV_LOG_DIR = "SMARTCITY_LOG_DIR";
@@ -38,7 +39,6 @@ public final class ConfigLoader {
     public static final String ENV_NO_COLOR = "NO_COLOR";
 
     private static final String XDG_CONFIG_HOME = "XDG_CONFIG_HOME";
-    private static final String XDG_DATA_HOME = "XDG_DATA_HOME";
     private static final String XDG_STATE_HOME = "XDG_STATE_HOME";
 
     private final ObjectMapper mapper;
@@ -65,7 +65,7 @@ public final class ConfigLoader {
 
         Path dataDirectory = resolvePath(
                 firstText(environment.get(ENV_DATA_DIR), text(document, "dataDirectory", configFile)),
-                xdgDirectory(environment, XDG_DATA_HOME, home, ".local/share").resolve("smartcity"),
+                projectHome(environment).resolve("data"),
                 home,
                 "data directory");
 
@@ -206,6 +206,23 @@ public final class ConfigLoader {
             }
         }
         return home.resolve(fallback);
+    }
+
+    /**
+     * Project root used for the default {@code data/} directory. The launcher
+     * exports this; direct invocations fall back to the working directory.
+     */
+    private static Path projectHome(Map<String, String> environment) {
+        String value = environment.get(ENV_HOME);
+        if (!hasText(value)) {
+            return Path.of("").toAbsolutePath().normalize();
+        }
+        try {
+            return Path.of(value).toAbsolutePath().normalize();
+        } catch (InvalidPathException exception) {
+            throw new ConfigurationException(
+                    "Invalid path in " + ENV_HOME + ": '" + value + "'.", exception);
+        }
     }
 
     private static String firstText(String... values) {

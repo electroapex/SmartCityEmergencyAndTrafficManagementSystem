@@ -8,7 +8,10 @@ import com.smartcity.cli.UsageExceptionHandler;
 import com.smartcity.cli.formatters.ExecutionSummary;
 import com.smartcity.cli.formatters.JsonFormatter;
 import com.smartcity.cli.formatters.Output;
-import com.smartcity.cli.commands.CommandRunner;
+import com.smartcity.cli.formatters.TuiTheme;
+import com.smartcity.cli.commands.ConsoleLauncher;
+import com.smartcity.cli.commands.interactive.TuiApplication;
+import com.smartcity.cli.commands.interactive.TuiContext;
 import com.smartcity.cli.interactive.InteractivePrompt;
 import com.smartcity.common.utilities.HumanReadable;
 import com.smartcity.config.ApplicationConfig;
@@ -30,13 +33,19 @@ import com.smartcity.persistence.repositories.PatientRepository;
 import com.smartcity.persistence.repositories.RoadRepository;
 import com.smartcity.persistence.repositories.TrafficSignalRepository;
 import com.smartcity.services.DataExportService;
+import com.smartcity.services.DashboardService;
+import com.smartcity.services.EmergencyService;
+import com.smartcity.services.EmergencyDispatchService;
 import com.smartcity.services.HealthCheckService;
 import com.smartcity.services.HospitalAdmissionService;
+import com.smartcity.services.HospitalService;
+import com.smartcity.services.PatientService;
+import com.smartcity.services.RoadService;
 import com.smartcity.services.SystemInfoService;
+import com.smartcity.services.TrafficSignalService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
-import picocli.CommandLine.Help.Ansi;
 
 import java.util.Map;
 import java.util.Objects;
@@ -81,9 +90,10 @@ public final class ApplicationBootstrap implements AutoCloseable {
         container.register(SystemInfoService.class, () -> new SystemInfoService(config));
         container.register(HealthCheckService.class, () -> new HealthCheckService(config));
         container.register(InteractivePrompt.class, InteractivePrompt::new);
-        container.register(CommandRunner.class, () -> args -> {
-            RootCommand freshRoot = container.create(RootCommand.class);
-            return createCommandLine(freshRoot).execute(args);
+        container.register(ConsoleLauncher.class, () -> () -> {
+            TuiContext context = container.create(TuiContext.class);
+            new TuiApplication(context).run();
+            return ExitCodes.OK;
         });
         registerPersistence(mapper);
 
@@ -115,8 +125,7 @@ public final class ApplicationBootstrap implements AutoCloseable {
         CommandLine cli = new CommandLine(rootCommand, new DependencyCommandFactory(container));
         cli.setOut(output.out());
         cli.setErr(output.err());
-        cli.setColorScheme(CommandLine.Help.defaultColorScheme(
-                output.colorEnabled() ? Ansi.ON : Ansi.OFF));
+        cli.setColorScheme(TuiTheme.helpColorScheme(output.colorEnabled()));
         cli.setExecutionExceptionHandler(new SmartCityExceptionHandler(output));
         cli.setParameterExceptionHandler(new UsageExceptionHandler(output));
         cli.setCaseInsensitiveEnumValuesAllowed(true);
@@ -184,6 +193,25 @@ public final class ApplicationBootstrap implements AutoCloseable {
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
         container.register(TrafficSignalRepository.class, () -> new JsonTrafficSignalRepository(
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+
+        container.register(EmergencyService.class, () -> new EmergencyService(
+                container.resolve(EmergencyRepository.class)));
+        container.register(EmergencyDispatchService.class, () -> new EmergencyDispatchService(
+                container.resolve(EmergencyService.class)));
+        container.register(HospitalService.class, () -> new HospitalService(
+                container.resolve(HospitalRepository.class)));
+        container.register(PatientService.class, () -> new PatientService(
+                container.resolve(PatientRepository.class)));
+        container.register(RoadService.class, () -> new RoadService(
+                container.resolve(RoadRepository.class)));
+        container.register(TrafficSignalService.class, () -> new TrafficSignalService(
+                container.resolve(TrafficSignalRepository.class)));
+        container.register(DashboardService.class, () -> new DashboardService(
+                container.resolve(EmergencyService.class),
+                container.resolve(HospitalService.class),
+                container.resolve(PatientService.class),
+                container.resolve(RoadService.class),
+                container.resolve(TrafficSignalService.class)));
 
         container.register(HospitalAdmissionService.class, () -> new HospitalAdmissionService(
                 container.resolve(HospitalRepository.class),

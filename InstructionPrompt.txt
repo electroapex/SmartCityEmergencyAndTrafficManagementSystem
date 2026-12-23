@@ -1,7 +1,7 @@
 [SYSTEM & WORKFLOW RULES - STRICT ENFORCEMENT]
 
 1. GIT / VERSION CONTROL
-- Project root is the directory containing `pom.xml`, `README.md` and this file. Every path in this document is relative to that root unless it is an environment-variable path such as `$XDG_DATA_HOME`.
+- Project root is the directory containing `pom.xml`, `README.md` and this file. Every path in this document is relative to that root unless it is an environment-variable path such as `$SMARTCITY_HOME`.
 - NEVER run `git commit`, `push`, `merge`, `branch`, `checkout`, `rebase`, `reset`, `stash`, `tag`, or resolve conflicts. Edit files only. The operator handles git.
 - Do not assume a branch model, remote, or release process. If the checkout is not a git repository, do not initialize one.
 - `InstructionPrompt.txt` is maintained in place at the project root and travels with the project. Never copy it to another location and never reference a home-directory path.
@@ -18,16 +18,16 @@
 - Domain types are framework-free: no Picocli, Jackson, SLF4J, `java.io`, or `java.nio.file` in `domain`.
 - Use interfaces only where they provide real value (`HealthCheck` is the current example). Do not add an interface for a single trivial implementation.
 - Every expected failure extends `SmartCityException`; map exception types to exit codes only in `cli/SmartCityExceptionHandler`. Never call `System.exit` outside `Main`.
-- Commands and services must not write to `System.out`/`System.err` directly. Use the injected `Output`; usage help may use the Picocli `CommandLine` writers. The full-screen `interactive` browser is the sole exception: it owns a JLine `Terminal` and may write to it directly while it controls the alternate screen.
+- Commands and services must not write to `System.out`/`System.err` directly. Use the injected `Output`; usage help may use the Picocli `CommandLine` writers. The full-screen `interactive` console is the sole exception: it owns a JLine `Terminal` and may write to it directly while it controls the alternate screen.
 - Logging goes through SLF4J only. Never use `printStackTrace` in normal code paths. Log files are for diagnostics; user-facing errors go through `Output`.
 - Public architectural types get short English Javadoc. `package-info.java` files document layer intent and must stay accurate.
 - Tests are JUnit 5, deterministic, and isolated: no network, no real home directory, no wall-clock assumptions. Use `@TempDir` for filesystem tests.
 
 3. EXECUTION DISCIPLINE
 - Change only the requested scope. Ask before architecture, dependency, schema, or build changes.
-- Do not start Phase 05 or any later phase without explicit operator approval. Phase 04 is complete; Phase 05 is not started.
+- Do not start Phase 06 or any later phase without explicit operator approval. Phase 05 is complete; Phase 06 is not started.
 - No servers, daemons, background processes, or port bindings. This is a one-shot CLI. If something is started, stop it and confirm.
-- Never run interactive prompts or the full-screen browser in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
+- Never run interactive prompts or the full-screen console in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
 - Never edit secrets or `.env` files. There are none in this project today. If a change needs a secret, stop, name it, and wait.
 - Do not delete or overwrite unfamiliar user work. Investigate before editing.
 - Do not add a dependency without approval. The current set is intentional: Picocli, Jackson, SLF4J, Logback, JLine, JUnit 5.
@@ -49,7 +49,7 @@
   - `java -jar target/smartcity.jar bogus-command` must exit `2`
 - JSON output is machine-checked, not eyeballed. Example: `java -jar target/smartcity.jar system info --format json | python3 -m json.tool > /dev/null`.
 - Report the exact command and result. A green build claim requires the real output.
-- Current baseline: 194 tests, 0 failures (37 test classes). A change that reduces this baseline needs approval and explanation.
+- Current baseline: 252 tests, 0 failures (48 test classes). A change that reduces this baseline needs approval and explanation.
 
 5. SELF-MAINTAINING FILE
 - Update this file in the same turn when a documented fact changes: command tree, package layout, dependency versions, config keys, exit codes, build commands, test baseline, architecture rules.
@@ -65,7 +65,7 @@
 
 [PROJECT MAP - CURRENT FACTS]
 
-Facts below are Phase 04 (including the interactive command browser), verified 2026-12-24. Update them when the project changes.
+Facts below are Phase 05, verified 2026-12-24. Update them when the project changes.
 
 1. LAYOUT
 - Root: `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `README.md`, `InstructionPrompt.txt`, `.gitignore`, `bin/smartcity`.
@@ -75,16 +75,18 @@ Facts below are Phase 04 (including the interactive command browser), verified 2
   - `cli/` - `RootCommand`, `ExitCodes`, `VersionProvider`, `SmartCityExceptionHandler`, `UsageExceptionHandler`.
   - `cli/commands/` - command tree; `BaseCommand`, `GroupCommand`, `PlannedCommand`; `system/` real commands; one group class per domain.
   - `cli/commands/options/` - reusable option mixins: `PagingOptions`, `SeedOption`, `FormatOption`.
-  - `cli/commands/interactive/` - `InteractiveCommand`, `TuiApplication`, `TuiModel`, `TuiRenderer`, `CommandTree`, `NavNode`.
-  - `cli/formatters/` - `Output`, `Table`, `TableFormatter`, `ListFormatter`, `KeyValueFormatter`, `EmptyResultFormatter`, `ExecutionSummary`, `ExecutionSummaryFormatter`, `JsonFormatter`, `ColorSupport`, `OutputFormat`.
+  - `cli/commands/interactive/` - screen framework and console: `InteractiveCommand`, `TuiApplication`, `TuiContext`, `DashboardScreen`, `ModuleCatalog`, `MenuScreen`, `FormScreen`, `TableScreen`, `InfoScreen`, `ConfirmationScreen`, `NotificationScreen`, `TuiFrameRenderer`, `TuiText`, `TuiFormats`, `ScreenResult`, `TuiScreen`, `EmergencyBenchmarkScreen`, and the module screen classes (`EmergencyScreens`, `HospitalScreens`, `RoadScreens`, `TrafficScreens`, `DataScreens`, `SystemScreens`, `PlannedScreens`).
+  - `cli/formatters/` - `Output`, `Table`, `TableFormatter`, `ListFormatter`, `KeyValueFormatter`, `EmptyResultFormatter`, `ExecutionSummary`, `ExecutionSummaryFormatter`, `JsonFormatter`, `ColorSupport`, `OutputFormat`, `TuiTheme`.
   - `cli/validation/` - `PositiveIntegerConverter`, `NonNegativeIntegerConverter`, `IdentifierConverter`, `NonBlankStringConverter`, `IsoDateConverter`.
   - `cli/interactive/` - `InteractivePrompt`, `PromptResult`, `SelectionModel`, `KeyReader`, `KeyStroke`, `TerminalKey`.
   - `config/` - `ApplicationConfig`, `ConfigLoader`, `ColorMode`, `LogLevel`.
   - `domain/models/` - `SystemSnapshot`, `HealthCheckResult`, `HealthReport`, `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficTiming`, `TrafficSignal`, `TrafficOptimizationResult`, `CharacterFrequency`, `CompressedMessage`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
   - `domain/enums/` - `HealthStatus`, `CityArea` (12 Lahore areas), `EmergencyPriority`, `EmergencyStatus`, `EmergencyType`, `HospitalStatus`, `PatientStatus`, `RoadStatus`, `TrafficPhase`.
   - `domain/interfaces/` - `HealthCheck`.
-  - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`.
-  - `algorithms/`, `analytics/`, `simulation/` - documented, reserved for later phases.
+  - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`, `EmergencyService`, `EmergencyDispatchService`, `HospitalService`, `PatientService`, `RoadService`, `TrafficSignalService`, `DashboardService`.
+  - `algorithms/` - `EmergencyMinHeap`, `EmergencyOrdering`, `ArrayEmergencyQueue` (further DSA in later phases).
+  - `analytics/` - `EmergencyBenchmark` (further analytics in later phases).
+  - `simulation/` - documented, reserved for later phases.
   - `persistence/` - `DataBundle`, `ExportResult`, `RepositoryTransaction`, `StorageFiles`.
   - `persistence/json/` - `JsonMapperFactory`, `JsonFileStore`, `StorageLayout`, `StorageInitializer`, `AreaCatalogEntry`.
   - `persistence/repositories/` - `Repository`, `AbstractJsonRepository`, `JsonCollectionStore`, the five repository interfaces and their `Json*Repository` implementations.
@@ -94,16 +96,16 @@ Facts below are Phase 04 (including the interactive command browser), verified 2
 - Main resources: `src/main/resources/logback.xml`, `src/main/resources/smartcity-version.properties` (Maven-filtered).
 - Tests: `src/test/java/com/smartcity/` mirrors the main package layout. Test logging: `src/test/resources/logback-test.xml`.
 - Build output: `target/` (disposable), `target/smartcity.jar` (shaded executable jar), `target/original-smartcity.jar`, `target/classes`, `target/test-classes`, `target/surefire-reports`.
-- Runtime state is outside the checkout by default: `$XDG_CONFIG_HOME/smartcity/config.json`, `$XDG_DATA_HOME/smartcity`, `$XDG_STATE_HOME/smartcity/logs`. Local `data/`, `backups/`, `logs/` are gitignored if a developer overrides paths into the repo.
+- Runtime state: data defaults to `$SMARTCITY_HOME/data` (the launcher exports the project root; direct runs fall back to `./data`), config is `$XDG_CONFIG_HOME/smartcity/config.json`, logs are `$XDG_STATE_HOME/smartcity/logs`. Local `data/`, `backups/`, `logs/` are gitignored.
 
 2. RUNTIME / STORAGE / CONFIG
 - Requirements: Java 21+ and Maven 3.9+. Enforced by `maven-enforcer-plugin`. The wrapper pins Maven 3.9.9.
 - CLI name: `smartcity`. Executable jar: `target/smartcity.jar`. Main class: `com.smartcity.Main`. No server, no ports, no daemons.
 - Launcher: `bin/smartcity` is a POSIX `sh` script that resolves the project root through symlinks and execs `java -jar target/smartcity.jar`. Symlink it into any directory on `PATH` to run `smartcity <args>` from anywhere; it fails clearly when the jar has not been built.
-- Default locations: config `$XDG_CONFIG_HOME/smartcity/config.json`, data `$XDG_DATA_HOME/smartcity`, logs `$XDG_STATE_HOME/smartcity/logs`, backups `<data>/backups`. When an XDG variable is unset, the platform's standard user directory for that category is used.
+- Default locations: config `$XDG_CONFIG_HOME/smartcity/config.json`, data `$SMARTCITY_HOME/data` (or `./data`), logs `$XDG_STATE_HOME/smartcity/logs`, backups `<data>/backups`. When an XDG variable is unset, the platform's standard user directory for that category is used.
 - Config precedence, lowest to highest: defaults, JSON config file, environment variables, `NO_COLOR`, explicit `SMARTCITY_COLOR`.
 - Config file keys: `dataDirectory`, `backupDirectory`, `logDirectory`, `color` (`auto|always|never`), `logLevel` (`trace|debug|info|warn|error|off`). Unknown keys are ignored; wrong types are rejected.
-- Environment: `SMARTCITY_CONFIG`, `SMARTCITY_DATA_DIR`, `SMARTCITY_BACKUP_DIR`, `SMARTCITY_LOG_DIR`, `SMARTCITY_COLOR`, `SMARTCITY_LOG_LEVEL`, `NO_COLOR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+- Environment: `SMARTCITY_CONFIG`, `SMARTCITY_HOME`, `SMARTCITY_DATA_DIR`, `SMARTCITY_BACKUP_DIR`, `SMARTCITY_LOG_DIR`, `SMARTCITY_COLOR`, `SMARTCITY_LOG_LEVEL`, `NO_COLOR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`.
 - An explicit `SMARTCITY_CONFIG` path must exist; the default config path may be absent (defaults are used).
 - Logging: rolling file `<logDirectory>/smartcity.log`, 10 MB per file, 14 days, 200 MB cap, gzip archive. Console shows WARN+ only. `smartcity.log.dir` and `smartcity.log.level` system properties are set by bootstrap before the first logger is created.
 - Color: `auto` requires a TTY, a non-empty `TERM`, and not `dumb`; `always` forces ANSI; `never` disables it. Non-TTY output is plain text.
@@ -111,14 +113,15 @@ Facts below are Phase 04 (including the interactive command browser), verified 2
 
 3. PERSISTENCE / DATA MODEL
 - No database. No ORM, no migrations, no SQL. Do not add one without approval.
-- JSON storage is implemented under `persistence/`. The storage root is `ApplicationConfig.dataDirectory`; `StorageLayout` defines `emergencies/emergency_calls.json`, `hospitals/{hospitals,patients}.json`, `roads/{areas,roads}.json`, `traffic/signals.json`, `communication/messages.json`, `cache/cache_metadata.json` and `backups/`.
+- JSON storage is implemented under `persistence/`. The storage root is `ApplicationConfig.dataDirectory` (default `$SMARTCITY_HOME/data`); `StorageLayout` defines `emergencies/emergency_calls.json`, `hospitals/{hospitals,patients}.json`, `roads/{areas,roads}.json`, `traffic/signals.json`, `communication/messages.json`, `cache/cache_metadata.json` and `backups/`.
 - `JsonFileStore` is the only JSON file gateway: missing or zero-byte files read as empty, invalid JSON is reported and the original is preserved, and writes use a same-directory temporary file, disk flush and atomic move. `StorageInitializer` creates directories and seeds the 12-area catalog without overwriting corrupt data.
 - `Repository<T,ID>` + `JsonCollectionStore` enforce unique IDs and read-before-write. Implementations: `JsonEmergencyRepository`, `JsonHospitalRepository`, `JsonPatientRepository`, `JsonRoadRepository`, `JsonTrafficSignalRepository`.
 - `RepositoryTransaction` compensates multi-file writes in reverse order; `HospitalAdmissionService` uses it for admit/transfer/discharge so bed availability and patient state stay consistent on failure.
 - `BackupService`/`RestoreService`: timestamped directory or zip backups with SHA-256 manifests, validation before restore, a mandatory pre-restore safety backup, and rollback on failure. `DataExportService` writes a portable `DataBundle`.
 - Domain records currently model runtime facts: `SystemSnapshot` (application/runtime/OS/memory/storage), `HealthReport`, `HealthCheckResult`. `HealthStatus` is `UP|DEGRADED|DOWN`; `HealthReport.overallStatus()` applies worst-status-wins.
 - Phase 03 business models are immutable records with compact-constructor validation and wither-style transitions: `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficSignal`, `TrafficTiming`, `TrafficOptimizationResult`, `CompressedMessage`, `CharacterFrequency`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
-- Domain invariants: `EmergencyPriority` is `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with `BY_URGENCY`; `EmergencyStatus` is `PENDING|DISPATCHED|COMPLETED|CANCELLED`; patient severity is `1..10`; hospital beds satisfy `0 <= availableBeds <= totalBeds` and `emergencyCapacity <= totalBeds`; `Road` distance/travel time are positive, traffic weight is optional and positive, and roads are bidirectional unless `oneWay`; `CityArea` has exactly the 12 Lahore areas; traffic green time stays within `[minimum, maximum]`; compression frequencies must exactly match the message; cache counters are non-negative. No DSA or persistence behavior lives in these models.
+- Domain invariants: `EmergencyPriority` is `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with `BY_URGENCY`; `EmergencyStatus` is `PENDING|DISPATCHED|COMPLETED|CANCELLED`; patient severity is `1..10`; a patient starts as `REGISTERED` (not occupying a bed) and becomes active only through admission; hospital beds satisfy `0 <= availableBeds <= totalBeds` and `emergencyCapacity <= totalBeds`; `Road` distance/travel time are positive, traffic weight is optional and positive, and roads are bidirectional unless `oneWay`; `CityArea` has exactly the 12 Lahore areas; traffic green time stays within `[minimum, maximum]`; compression frequencies must exactly match the message; cache counters are non-negative. No DSA or persistence behavior lives in these models.
+- `EmergencyCall` persists an `arrivalSequence` used as the FIFO tie-breaker. `EmergencyDispatchService` rebuilds the dispatch heap only from `PENDING` records on startup; the heap array is never the source of truth. Legacy zero/duplicate sequences are normalized by creation time and written back once.
 - `SystemSnapshot` deliberately uses JSON-friendly value types (strings for paths and timestamps, primitive numbers) so it can be serialized by Jackson without extra modules or annotations. Keep it that way unless a real need appears.
 - Repositories own all file I/O, atomic writes and corruption handling. Services and commands depend on repository contracts; commands never touch data files directly.
 
@@ -145,9 +148,11 @@ Facts below are Phase 04 (including the interactive command browser), verified 2
 - Usage errors print the error plus the failing command's usage to stderr and return `2`.
 - `system health` returns `0` only when every check is `UP`; otherwise `4`.
 - `system status` is informational and returns `0`; `system health` is the health gate.
+- Help is globally structured by the help factory: `Options`/`Commands`/`Arguments` headings, declaration-order options and required-option markers. Group footers show one example per subcommand.
+- `smartcity interactive` opens the full-screen dashboard console (JLine `Terminal`, ANSI alternate screen). It has twelve modules, keyboard menus, validated forms, paginated tables, confirmations and success/error notifications; implemented modules call the service layer and planned modules say so explicitly. Emergency Management is the Phase 05 dispatch console with overview metrics, add call, filtered listing, dispatch-next confirmation, cancellation, history, heap overview, heap inspection and benchmarks. Bare `smartcity` opens it when a terminal is attached and prints help otherwise. It always restores the screen on exit.
 
 7. CLI COMMAND TREE
-- Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `data export`, `data backup`, `data restore`.
+- Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `data export`, `data backup`, `data restore`, `interactive`.
 - Planned (exit `3` with a clear message): every other leaf below. Every leaf declares realistic options/positionals, defaults, converters and examples; validation runs before the unavailable message.
 - Root options: `-h/--help`, `-V/--version` (version only at the root), `-v/--verbose` and `--no-color` (both inherited by every subcommand). Every command inherits `-h/--help` from `BaseCommand`; do not duplicate help options.
 - A group command with no subcommand prints its own usage and returns `0` (`GroupCommand`).
@@ -165,7 +170,8 @@ smartcity
 ├── cache         status | inspect | simulate | clear             [planned]
 ├── algorithms    heap | avl | graph | visualize                  [planned]
 ├── benchmark     run | compare | report                          [planned]
-└── data          export | backup | restore                       [implemented]
+├── data          export | backup | restore                       [implemented]
+└── interactive                                                  [implemented]
 ```
 
 8. BUILD / RELEASE / VERIFICATION
@@ -173,18 +179,20 @@ smartcity
 - Dependencies: Picocli 4.7.7, Jackson Databind 2.19.4, Jackson JSR-310 2.19.4, SLF4J API 2.0.20, Logback Classic 1.5.38 (runtime), JLine 3.30.17, JUnit Jupiter 5.14.5 (test).
 - Plugins: compiler (`--release 21`, `-parameters`), resources (UTF-8 properties filtering), surefire, jar (Main-Class manifest), shade (executable fat jar), exec, enforcer. Resources filtering applies only to `smartcity-version.properties`.
 - `AppVersion` reads `application.version` from the filtered resource and falls back to `dev` when absent.
-- Tests by area: end-to-end CLI (34), configuration (10), dependency container (6), CLI formatters (14), CLI converters (13), domain validation/enums/models (53), JSON file store (6), storage initializer (4), repositories (13), backup/restore (7), hospital admission (7), prompt selection (3), health aggregation (3), human-readable formatting (2). Total 175 across 34 classes.
+- Tests by area: end-to-end CLI (34), configuration (11), dependency container (6), CLI formatters (14), CLI converters (13), domain validation/enums/models (54), JSON file store (6), storage initializer (4), repositories (13), backup/restore (7), hospital admission (7), domain services (7), emergency dispatch (11), min-heap (11), benchmark analytics (3), prompt selection (3), health aggregation (3), human-readable formatting (2), sequential IDs (3), TUI, theme and key handling (40). Total 252 across 48 classes.
 - No CI configuration exists yet. Do not claim a CI result. Run the commands locally.
 - `target/` is always disposable; never hand-edit generated classes, reports, or jars.
 
 [PHASE & DSA RULES - ACTIVE]
 
-- PHASE GATE: Phase 04 (JSON persistence and storage engine) is complete. Do not start Phase 05 automatically. Wait for explicit operator approval.
+- PHASE GATE: Phase 05 (Emergency Dispatch Management) is complete. Do not start Phase 06 automatically. Wait for explicit operator approval.
+- The full-screen console is the primary interactive interface; direct command syntax remains available for scripting and automation. Do not replace it with a numbered menu or a GUI.
 - DSA code lives in `algorithms/` and nowhere else. It must not depend on `cli`, `config`, `persistence`, or third-party libraries unless the algorithm genuinely needs them.
 - Implement real data structures and algorithms, not wrappers around `java.util` collections, when the assignment requires a hand-built structure. Add focused JUnit tests for empty, single-element, duplicate, and boundary inputs.
 - Document time/space complexity on public algorithm types. No fake benchmarks or hardcoded metrics; benchmark commands must measure real runs or clearly say they are not implemented.
 - Keep the CLI thin: algorithms return results, services coordinate, commands format. Never put a heap, tree, graph, or shortest-path implementation inside a command class.
-- The emergency priority queue must use a hand-built min-heap ordered by `EmergencyPriority.BY_URGENCY`.
+- The emergency priority queue is the hand-built `EmergencyMinHeap`, ordered by `EmergencyOrdering` (priority level, then arrival sequence). Never substitute `java.util.PriorityQueue` or another heap.
+- All TUI colors come from `TuiTheme`; never hardcode ANSI colors in a screen. This multi-color premium palette is locked for Phase 06 and all later phases: canvas `#0B1220`, panel `#111C2E`, header `#14243D`, footer `#101A2B`, accent `#38BDF8`, emerald `#34D399`, warning `#FBBF24`, error `#FB7185`, critical `#F43F5E`, violet `#A78BFA`, teal `#2DD4BF`, amber `#F59E0B`.
 - The bonus hospital LRU cache must be hand-built from a custom HashMap plus a doubly linked list. Never substitute `java.util.LinkedHashMap` or a ready-made cache.
 - JSON repositories live in `persistence/` and are the only code that touches data files; the CLI never does. Keep atomic writes, corruption preservation and backup validation intact when extending storage.
 - Use `JsonMapperFactory` for all JSON I/O. Never add Jackson annotations to domain types; the mapper already suppresses derived `isX()` accessors.

@@ -16,6 +16,8 @@ public enum TerminalKey {
     END,
     PAGE_UP,
     PAGE_DOWN,
+    SHIFT_TAB,
+    INTERRUPT,
     CHARACTER,
     UNKNOWN
 }

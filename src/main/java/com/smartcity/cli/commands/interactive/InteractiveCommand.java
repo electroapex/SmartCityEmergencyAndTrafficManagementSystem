@@ -1,9 +1,7 @@
 package com.smartcity.cli.commands.interactive;
 
-import com.smartcity.cli.ExitCodes;
 import com.smartcity.cli.commands.BaseCommand;
-import com.smartcity.cli.commands.CommandRunner;
-import com.smartcity.cli.formatters.Output;
+import com.smartcity.cli.commands.ConsoleLauncher;
 import picocli.CommandLine.Command;
 
 import java.util.Objects;
@@ -11,7 +9,7 @@ import java.util.concurrent.Callable;
 
 @Command(
         name = "interactive",
-        description = "Launch the full-screen command browser.",
+        description = "Launch the interactive command center.",
         footer = {
                 "Examples:",
                 "  smartcity interactive",
@@ -19,17 +17,14 @@ import java.util.concurrent.Callable;
         })
 public final class InteractiveCommand extends BaseCommand implements Callable<Integer> {
 
-    private final Output output;
-    private final CommandRunner commandRunner;
+    private final ConsoleLauncher consoleLauncher;
 
-    public InteractiveCommand(Output output, CommandRunner commandRunner) {
-        this.output = Objects.requireNonNull(output, "output");
-        this.commandRunner = Objects.requireNonNull(commandRunner, "commandRunner");
+    public InteractiveCommand(ConsoleLauncher consoleLauncher) {
+        this.consoleLauncher = Objects.requireNonNull(consoleLauncher, "consoleLauncher");
     }
 
     @Override
     public Integer call() {
-        new TuiApplication(spec.root(), output, commandRunner).run();
-        return ExitCodes.OK;
+        return consoleLauncher.launch();
     }
 }
