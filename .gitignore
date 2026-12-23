@@ -1,0 +1,20 @@
+# Build output
+target/
+
+# Runtime state kept inside the project when configured to do so
+data/
+backups/
+logs/
+*.log
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS files
+.DS_Store
+Thumbs.db

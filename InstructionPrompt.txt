@@ -1,0 +1,197 @@
+[SYSTEM & WORKFLOW RULES - STRICT ENFORCEMENT]
+
+1. GIT / VERSION CONTROL
+- Project root is the directory containing `pom.xml`, `README.md` and this file. Every path in this document is relative to that root unless it is an environment-variable path such as `$XDG_DATA_HOME`.
+- NEVER run `git commit`, `push`, `merge`, `branch`, `checkout`, `rebase`, `reset`, `stash`, `tag`, or resolve conflicts. Edit files only. The operator handles git.
+- Do not assume a branch model, remote, or release process. If the checkout is not a git repository, do not initialize one.
+- `InstructionPrompt.txt` is maintained in place at the project root and travels with the project. Never copy it to another location and never reference a home-directory path.
+- Never add generated output to version control: `target/`, `logs/`, `data/`, `backups/`, `*.log`, IDE files.
+- ABSOLUTE-PATH BAN: never write a machine-specific absolute path (home directory, mounted volume, drive letter) in this file, source, docs, tests, or commands. Use project-relative paths or `$XDG_*` variables. This file must work unchanged for every colleague who clones the project to the same relative layout.
+
+2. CODING STYLE
+- Java 21. The build compiles with `--release 21` even when the local JDK is newer. Do not raise or lower the release without approval.
+- Four-space indentation, K&R braces, one public top-level type per file, no wildcard imports, no unused imports.
+- Prefer `final` classes, records for immutable values, `switch` expressions, pattern matching, and `List.of`/`Map.of` where they improve clarity. Do not use clever one-liners or premature generics.
+- Meaningful names. Small methods. No god classes. Constructor injection over field injection or static state.
+- Layering is mandatory: `cli` -> `services` -> `domain`; `common` is the bottom layer; `algorithms` and `persistence` are isolated from the CLI. Never import `cli` from `services`, `domain`, `algorithms`, `persistence` or `common`.
+- The CLI layer contains NO algorithm implementations and NO direct JSON file operations. Commands orchestrate services and formatters only.
+- Domain types are framework-free: no Picocli, Jackson, SLF4J, `java.io`, or `java.nio.file` in `domain`.
+- Use interfaces only where they provide real value (`HealthCheck` is the current example). Do not add an interface for a single trivial implementation.
+- Every expected failure extends `SmartCityException`; map exception types to exit codes only in `cli/SmartCityExceptionHandler`. Never call `System.exit` outside `Main`.
+- Commands and services must not write to `System.out`/`System.err` directly. Use the injected `Output`; usage help may use the Picocli `CommandLine` writers. The full-screen `interactive` browser is the sole exception: it owns a JLine `Terminal` and may write to it directly while it controls the alternate screen.
+- Logging goes through SLF4J only. Never use `printStackTrace` in normal code paths. Log files are for diagnostics; user-facing errors go through `Output`.
+- Public architectural types get short English Javadoc. `package-info.java` files document layer intent and must stay accurate.
+- Tests are JUnit 5, deterministic, and isolated: no network, no real home directory, no wall-clock assumptions. Use `@TempDir` for filesystem tests.
+
+3. EXECUTION DISCIPLINE
+- Change only the requested scope. Ask before architecture, dependency, schema, or build changes.
+- Do not start Phase 05 or any later phase without explicit operator approval. Phase 04 is complete; Phase 05 is not started.
+- No servers, daemons, background processes, or port bindings. This is a one-shot CLI. If something is started, stop it and confirm.
+- Never run interactive prompts or the full-screen browser in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
+- Never edit secrets or `.env` files. There are none in this project today. If a change needs a secret, stop, name it, and wait.
+- Do not delete or overwrite unfamiliar user work. Investigate before editing.
+- Do not add a dependency without approval. The current set is intentional: Picocli, Jackson, SLF4J, Logback, JLine, JUnit 5.
+- Do not use `mvn` from an unknown installation when `./mvnw` exists. Prefer the wrapper.
+- Keep `target/` disposable: any build artifact must be reproducible from source.
+
+4. VERIFICATION
+- Fast compile: `./mvnw -q -DskipTests compile`
+- Full test suite: `./mvnw -q test`
+- Full release check: `./mvnw clean verify`
+- Executable jar: `./mvnw -q -DskipTests package` then `java -jar target/smartcity.jar --help`
+- Required smoke checks after CLI changes:
+  - `java -jar target/smartcity.jar --help`
+  - `java -jar target/smartcity.jar --version`
+  - `java -jar target/smartcity.jar system status`
+  - `java -jar target/smartcity.jar system info --format json`
+  - `java -jar target/smartcity.jar system health`
+  - `java -jar target/smartcity.jar emergency add` must exit `3`
+  - `java -jar target/smartcity.jar bogus-command` must exit `2`
+- JSON output is machine-checked, not eyeballed. Example: `java -jar target/smartcity.jar system info --format json | python3 -m json.tool > /dev/null`.
+- Report the exact command and result. A green build claim requires the real output.
+- Current baseline: 194 tests, 0 failures (37 test classes). A change that reduces this baseline needs approval and explanation.
+
+5. SELF-MAINTAINING FILE
+- Update this file in the same turn when a documented fact changes: command tree, package layout, dependency versions, config keys, exit codes, build commands, test baseline, architecture rules.
+- Make minimal targeted edits. Never rewrite the whole file for a small change.
+- Keep `[PROMPT]:` and `your prompt goes here...` exactly as written, always last.
+- Say in the final report that this file was updated when it was.
+
+6. MANUAL / DOCUMENTATION
+- `README.md` is the primary manual: overview, build/run, command tree, architecture, configuration, exit codes, testing, and phase scope. Keep it in sync with the code.
+- `package-info.java` files document layer responsibilities. Do not leave stale package docs.
+- There is no separate documentation site yet. If one is added later, it must use relative links and this file must be updated in the same turn.
+- Documentation style: short sentences, plain words, tables and copy-paste command blocks. No long prose.
+
+[PROJECT MAP - CURRENT FACTS]
+
+Facts below are Phase 04 (including the interactive command browser), verified 2026-12-24. Update them when the project changes.
+
+1. LAYOUT
+- Root: `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `README.md`, `InstructionPrompt.txt`, `.gitignore`, `bin/smartcity`.
+- Main source: `src/main/java/com/smartcity/`.
+  - `Main.java` - process entry point; owns `System.exit`.
+  - `bootstrap/` - `ApplicationBootstrap` (composition root), `DependencyContainer`, `DependencyCommandFactory`.
+  - `cli/` - `RootCommand`, `ExitCodes`, `VersionProvider`, `SmartCityExceptionHandler`, `UsageExceptionHandler`.
+  - `cli/commands/` - command tree; `BaseCommand`, `GroupCommand`, `PlannedCommand`; `system/` real commands; one group class per domain.
+  - `cli/commands/options/` - reusable option mixins: `PagingOptions`, `SeedOption`, `FormatOption`.
+  - `cli/commands/interactive/` - `InteractiveCommand`, `TuiApplication`, `TuiModel`, `TuiRenderer`, `CommandTree`, `NavNode`.
+  - `cli/formatters/` - `Output`, `Table`, `TableFormatter`, `ListFormatter`, `KeyValueFormatter`, `EmptyResultFormatter`, `ExecutionSummary`, `ExecutionSummaryFormatter`, `JsonFormatter`, `ColorSupport`, `OutputFormat`.
+  - `cli/validation/` - `PositiveIntegerConverter`, `NonNegativeIntegerConverter`, `IdentifierConverter`, `NonBlankStringConverter`, `IsoDateConverter`.
+  - `cli/interactive/` - `InteractivePrompt`, `PromptResult`, `SelectionModel`, `KeyReader`, `KeyStroke`, `TerminalKey`.
+  - `config/` - `ApplicationConfig`, `ConfigLoader`, `ColorMode`, `LogLevel`.
+  - `domain/models/` - `SystemSnapshot`, `HealthCheckResult`, `HealthReport`, `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficTiming`, `TrafficSignal`, `TrafficOptimizationResult`, `CharacterFrequency`, `CompressedMessage`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
+  - `domain/enums/` - `HealthStatus`, `CityArea` (12 Lahore areas), `EmergencyPriority`, `EmergencyStatus`, `EmergencyType`, `HospitalStatus`, `PatientStatus`, `RoadStatus`, `TrafficPhase`.
+  - `domain/interfaces/` - `HealthCheck`.
+  - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`.
+  - `algorithms/`, `analytics/`, `simulation/` - documented, reserved for later phases.
+  - `persistence/` - `DataBundle`, `ExportResult`, `RepositoryTransaction`, `StorageFiles`.
+  - `persistence/json/` - `JsonMapperFactory`, `JsonFileStore`, `StorageLayout`, `StorageInitializer`, `AreaCatalogEntry`.
+  - `persistence/repositories/` - `Repository`, `AbstractJsonRepository`, `JsonCollectionStore`, the five repository interfaces and their `Json*Repository` implementations.
+  - `persistence/backup/` - `BackupService`, `RestoreService`, manifest/result records and `Checksums`.
+  - `common/exceptions/` - `SmartCityException` and subclasses including `DataAccessException`, `DuplicateEntityException`, `EntityNotFoundException`, `DomainRuleException`.
+  - `common/utilities/` - `AppVersion`, `AnsiStyle`, `TextWidth`, `HumanReadable`, `DomainValidation`.
+- Main resources: `src/main/resources/logback.xml`, `src/main/resources/smartcity-version.properties` (Maven-filtered).
+- Tests: `src/test/java/com/smartcity/` mirrors the main package layout. Test logging: `src/test/resources/logback-test.xml`.
+- Build output: `target/` (disposable), `target/smartcity.jar` (shaded executable jar), `target/original-smartcity.jar`, `target/classes`, `target/test-classes`, `target/surefire-reports`.
+- Runtime state is outside the checkout by default: `$XDG_CONFIG_HOME/smartcity/config.json`, `$XDG_DATA_HOME/smartcity`, `$XDG_STATE_HOME/smartcity/logs`. Local `data/`, `backups/`, `logs/` are gitignored if a developer overrides paths into the repo.
+
+2. RUNTIME / STORAGE / CONFIG
+- Requirements: Java 21+ and Maven 3.9+. Enforced by `maven-enforcer-plugin`. The wrapper pins Maven 3.9.9.
+- CLI name: `smartcity`. Executable jar: `target/smartcity.jar`. Main class: `com.smartcity.Main`. No server, no ports, no daemons.
+- Launcher: `bin/smartcity` is a POSIX `sh` script that resolves the project root through symlinks and execs `java -jar target/smartcity.jar`. Symlink it into any directory on `PATH` to run `smartcity <args>` from anywhere; it fails clearly when the jar has not been built.
+- Default locations: config `$XDG_CONFIG_HOME/smartcity/config.json`, data `$XDG_DATA_HOME/smartcity`, logs `$XDG_STATE_HOME/smartcity/logs`, backups `<data>/backups`. When an XDG variable is unset, the platform's standard user directory for that category is used.
+- Config precedence, lowest to highest: defaults, JSON config file, environment variables, `NO_COLOR`, explicit `SMARTCITY_COLOR`.
+- Config file keys: `dataDirectory`, `backupDirectory`, `logDirectory`, `color` (`auto|always|never`), `logLevel` (`trace|debug|info|warn|error|off`). Unknown keys are ignored; wrong types are rejected.
+- Environment: `SMARTCITY_CONFIG`, `SMARTCITY_DATA_DIR`, `SMARTCITY_BACKUP_DIR`, `SMARTCITY_LOG_DIR`, `SMARTCITY_COLOR`, `SMARTCITY_LOG_LEVEL`, `NO_COLOR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`.
+- An explicit `SMARTCITY_CONFIG` path must exist; the default config path may be absent (defaults are used).
+- Logging: rolling file `<logDirectory>/smartcity.log`, 10 MB per file, 14 days, 200 MB cap, gzip archive. Console shows WARN+ only. `smartcity.log.dir` and `smartcity.log.level` system properties are set by bootstrap before the first logger is created.
+- Color: `auto` requires a TTY, a non-empty `TERM`, and not `dumb`; `always` forces ANSI; `never` disables it. Non-TTY output is plain text.
+- Exit codes: `0` success, `1` application error, `2` usage error, `3` planned command, `4` unhealthy, `5` configuration error.
+
+3. PERSISTENCE / DATA MODEL
+- No database. No ORM, no migrations, no SQL. Do not add one without approval.
+- JSON storage is implemented under `persistence/`. The storage root is `ApplicationConfig.dataDirectory`; `StorageLayout` defines `emergencies/emergency_calls.json`, `hospitals/{hospitals,patients}.json`, `roads/{areas,roads}.json`, `traffic/signals.json`, `communication/messages.json`, `cache/cache_metadata.json` and `backups/`.
+- `JsonFileStore` is the only JSON file gateway: missing or zero-byte files read as empty, invalid JSON is reported and the original is preserved, and writes use a same-directory temporary file, disk flush and atomic move. `StorageInitializer` creates directories and seeds the 12-area catalog without overwriting corrupt data.
+- `Repository<T,ID>` + `JsonCollectionStore` enforce unique IDs and read-before-write. Implementations: `JsonEmergencyRepository`, `JsonHospitalRepository`, `JsonPatientRepository`, `JsonRoadRepository`, `JsonTrafficSignalRepository`.
+- `RepositoryTransaction` compensates multi-file writes in reverse order; `HospitalAdmissionService` uses it for admit/transfer/discharge so bed availability and patient state stay consistent on failure.
+- `BackupService`/`RestoreService`: timestamped directory or zip backups with SHA-256 manifests, validation before restore, a mandatory pre-restore safety backup, and rollback on failure. `DataExportService` writes a portable `DataBundle`.
+- Domain records currently model runtime facts: `SystemSnapshot` (application/runtime/OS/memory/storage), `HealthReport`, `HealthCheckResult`. `HealthStatus` is `UP|DEGRADED|DOWN`; `HealthReport.overallStatus()` applies worst-status-wins.
+- Phase 03 business models are immutable records with compact-constructor validation and wither-style transitions: `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficSignal`, `TrafficTiming`, `TrafficOptimizationResult`, `CompressedMessage`, `CharacterFrequency`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
+- Domain invariants: `EmergencyPriority` is `CRITICAL=1`, `SERIOUS=2`, `NORMAL=3` with `BY_URGENCY`; `EmergencyStatus` is `PENDING|DISPATCHED|COMPLETED|CANCELLED`; patient severity is `1..10`; hospital beds satisfy `0 <= availableBeds <= totalBeds` and `emergencyCapacity <= totalBeds`; `Road` distance/travel time are positive, traffic weight is optional and positive, and roads are bidirectional unless `oneWay`; `CityArea` has exactly the 12 Lahore areas; traffic green time stays within `[minimum, maximum]`; compression frequencies must exactly match the message; cache counters are non-negative. No DSA or persistence behavior lives in these models.
+- `SystemSnapshot` deliberately uses JSON-friendly value types (strings for paths and timestamps, primitive numbers) so it can be serialized by Jackson without extra modules or annotations. Keep it that way unless a real need appears.
+- Repositories own all file I/O, atomic writes and corruption handling. Services and commands depend on repository contracts; commands never touch data files directly.
+
+4. SECURITY / INPUT HANDLING
+- No authentication or authorization yet. The CLI runs with the invoking user's permissions.
+- Never commit secrets, API keys, tokens, passwords, or `.env` files. None exist today.
+- Validate all external input at the CLI boundary. Reusable conversions belong in `cli/validation` (`PositiveIntegerConverter`, `NonNegativeIntegerConverter`, `IdentifierConverter`, `NonBlankStringConverter`, `IsoDateConverter`).
+- Use `Path` APIs, never string concatenation, for filesystem paths. Do not execute shell commands from application code.
+- Jackson is used only for configuration and JSON output. Do not enable polymorphic default typing or deserialize untrusted arbitrary types.
+- If authentication is added later: tokens stay in memory, never in URLs, logs, or plain files; refresh secrets follow the operator's policy.
+
+5. SERVICES / EXTERNAL CALLS
+- No AI, network calls, or external services yet.
+- Current services: `SystemInfoService` (JMX/runtime snapshot) and `HealthCheckService` (Java runtime, data/backup/log directories, configuration readability, disk space). Both are read-only and CLI-independent.
+- Future external calls must live behind a service interface, have explicit timeouts, and fail honestly. No fake fallback data.
+- Do not add HTTP clients, AI SDKs, or scraping dependencies without approval.
+
+6. OUTPUT / EXIT CODES
+- `Output` is the single console abstraction. It owns styling, success/info/warning/error methods, verbose diagnostics, and the shared list/key-value/empty/summary renderers. Commands receive it by constructor injection.
+- `Table` + `TableFormatter` render aligned columns; widths are measured with ANSI codes stripped. Use them for structured output instead of hand-built spacing. `ListFormatter`, `KeyValueFormatter`, `EmptyResultFormatter` and `ExecutionSummaryFormatter` cover the other output shapes.
+- `JsonFormatter` pretty-prints JSON to stdout. `system info --format json` and `system health --format json` are the current machine-readable outputs. Verbose summaries go to stderr so stdout stays parseable.
+- `--verbose` is inherited by every command and prints an execution summary after non-informational commands; `--no-color` overrides ANSI output at runtime.
+- Planned commands throw `FeatureNotAvailableException`; the handler prints a warning to stderr and returns `3`. Never fabricate business output.
+- Usage errors print the error plus the failing command's usage to stderr and return `2`.
+- `system health` returns `0` only when every check is `UP`; otherwise `4`.
+- `system status` is informational and returns `0`; `system health` is the health gate.
+
+7. CLI COMMAND TREE
+- Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `data export`, `data backup`, `data restore`.
+- Planned (exit `3` with a clear message): every other leaf below. Every leaf declares realistic options/positionals, defaults, converters and examples; validation runs before the unavailable message.
+- Root options: `-h/--help`, `-V/--version` (version only at the root), `-v/--verbose` and `--no-color` (both inherited by every subcommand). Every command inherits `-h/--help` from `BaseCommand`; do not duplicate help options.
+- A group command with no subcommand prints its own usage and returns `0` (`GroupCommand`).
+- Adding a command: create a command class with one public constructor, add it to the parent's `@Command(subcommands = ...)`, and register any new service in `ApplicationBootstrap`. Do not modify the bootstrap for a command without dependencies. Reuse converters and option mixins rather than duplicating validation.
+
+```text
+smartcity
+├── system        status | info | health                         [implemented]
+├── emergency     add | list | dispatch | cancel | history        [list implemented]
+├── hospital      add | list | search | patient | beds            [list, patient implemented]
+├── road          list | add | close | reopen                     [list implemented]
+├── route         dijkstra | astar | compare                      [planned]
+├── communication encode | decode                                [planned]
+├── traffic       status | optimize | compare                     [planned]
+├── cache         status | inspect | simulate | clear             [planned]
+├── algorithms    heap | avl | graph | visualize                  [planned]
+├── benchmark     run | compare | report                          [planned]
+└── data          export | backup | restore                       [implemented]
+```
+
+8. BUILD / RELEASE / VERIFICATION
+- POM facts: `com.smartcity:smartcity-command-center:0.1.0-SNAPSHOT`, packaging `jar`, final name `smartcity`.
+- Dependencies: Picocli 4.7.7, Jackson Databind 2.19.4, Jackson JSR-310 2.19.4, SLF4J API 2.0.20, Logback Classic 1.5.38 (runtime), JLine 3.30.17, JUnit Jupiter 5.14.5 (test).
+- Plugins: compiler (`--release 21`, `-parameters`), resources (UTF-8 properties filtering), surefire, jar (Main-Class manifest), shade (executable fat jar), exec, enforcer. Resources filtering applies only to `smartcity-version.properties`.
+- `AppVersion` reads `application.version` from the filtered resource and falls back to `dev` when absent.
+- Tests by area: end-to-end CLI (34), configuration (10), dependency container (6), CLI formatters (14), CLI converters (13), domain validation/enums/models (53), JSON file store (6), storage initializer (4), repositories (13), backup/restore (7), hospital admission (7), prompt selection (3), health aggregation (3), human-readable formatting (2). Total 175 across 34 classes.
+- No CI configuration exists yet. Do not claim a CI result. Run the commands locally.
+- `target/` is always disposable; never hand-edit generated classes, reports, or jars.
+
+[PHASE & DSA RULES - ACTIVE]
+
+- PHASE GATE: Phase 04 (JSON persistence and storage engine) is complete. Do not start Phase 05 automatically. Wait for explicit operator approval.
+- DSA code lives in `algorithms/` and nowhere else. It must not depend on `cli`, `config`, `persistence`, or third-party libraries unless the algorithm genuinely needs them.
+- Implement real data structures and algorithms, not wrappers around `java.util` collections, when the assignment requires a hand-built structure. Add focused JUnit tests for empty, single-element, duplicate, and boundary inputs.
+- Document time/space complexity on public algorithm types. No fake benchmarks or hardcoded metrics; benchmark commands must measure real runs or clearly say they are not implemented.
+- Keep the CLI thin: algorithms return results, services coordinate, commands format. Never put a heap, tree, graph, or shortest-path implementation inside a command class.
+- The emergency priority queue must use a hand-built min-heap ordered by `EmergencyPriority.BY_URGENCY`.
+- The bonus hospital LRU cache must be hand-built from a custom HashMap plus a doubly linked list. Never substitute `java.util.LinkedHashMap` or a ready-made cache.
+- JSON repositories live in `persistence/` and are the only code that touches data files; the CLI never does. Keep atomic writes, corruption preservation and backup validation intact when extending storage.
+- Use `JsonMapperFactory` for all JSON I/O. Never add Jackson annotations to domain types; the mapper already suppresses derived `isX()` accessors.
+- Multi-file updates use `RepositoryTransaction`; never leave two repository files half-updated without compensation.
+- Restores must validate the backup first and must keep the automatic pre-restore safety backup.
+- When a phase adds facts (new command, package, dependency, config key, test baseline), update this file in the same turn and report that it was updated.
+
+[PROMPT]:
+
+your prompt goes here...

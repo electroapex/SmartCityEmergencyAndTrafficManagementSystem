@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+# SmartCity Command Center launcher.
+# Works from any directory and through a symlink (for example ~/.local/bin/smartcity).
+set -eu
+
+SOURCE=$0
+while [ -L "$SOURCE" ]; do
+    DIR=$(CDPATH= cd -P "$(dirname "$SOURCE")" && pwd)
+    SOURCE=$(readlink "$SOURCE")
+    case $SOURCE in
+        /*) ;;
+        *) SOURCE=$DIR/$SOURCE ;;
+    esac
+done
+PROJECT_ROOT=$(CDPATH= cd -P "$(dirname "$SOURCE")/.." && pwd)
+JAR=$PROJECT_ROOT/target/smartcity.jar
+
+if [ ! -f "$JAR" ]; then
+    printf 'error: %s not found.\nBuild it with: cd "%s" && ./mvnw -DskipTests package\n' \
+        "$JAR" "$PROJECT_ROOT" >&2
+    exit 1
+fi
+
+# SMARTCITY_JAVA_OPTS is intentionally word-split so several JVM options can be passed.
+# shellcheck disable=SC2086
+exec java ${SMARTCITY_JAVA_OPTS:-} -jar "$JAR" "$@"
