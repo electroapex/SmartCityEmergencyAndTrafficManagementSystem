@@ -25,5 +25,10 @@ public interface FormField {
 
     boolean isChoice();
 
+    /** Multi-line fields consume Enter to insert a newline instead of advancing. */
+    default boolean isMultiline() {
+        return false;
+    }
+
     void handleKey(KeyStroke key);
 }

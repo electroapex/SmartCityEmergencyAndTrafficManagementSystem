@@ -60,6 +60,24 @@ public final class EmergencyDispatchService {
         return dispatched;
     }
 
+    /**
+     * Dispatches a specific call by ID, removing it from the pending heap when
+     * it was pending and keeping the heap synchronized.
+     */
+    public EmergencyCall dispatchCall(String callId) {
+        EmergencyCall call = emergencyService.findById(callId)
+                .orElseThrow(() -> new EntityNotFoundException(
+                        "Emergency '" + callId + "' was not found."));
+        if (call.status().isTerminal()) {
+            throw new DomainRuleException(
+                    "Emergency '" + callId + "' is already " + call.status() + ".");
+        }
+        if (call.status() == EmergencyStatus.PENDING && !dispatchQueue.remove(call)) {
+            rebuildQueue();
+        }
+        return emergencyService.dispatch(callId);
+    }
+
     public EmergencyCall cancel(String callId) {
         EmergencyCall call = emergencyService.findById(callId)
                 .orElseThrow(() -> new EntityNotFoundException(

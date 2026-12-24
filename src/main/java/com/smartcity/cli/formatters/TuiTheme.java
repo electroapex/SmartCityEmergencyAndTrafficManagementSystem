@@ -23,8 +23,6 @@ public final class TuiTheme {
     public static final String TEXT_MUTED = "#8FA398";
 
     public static final String ACCENT = "#34D399";
-    public static final String SELECTED_BG = "#1E4031";
-    public static final String HIGHLIGHT_BG = "#26543F";
     public static final String SUCCESS = "#34D399";
     public static final String WARNING = "#FBBF24";
     public static final String ERROR = "#FB7185";
@@ -142,12 +140,17 @@ public final class TuiTheme {
         return segment(text, TEXT, PANEL_ALT, false);
     }
 
+    /**
+     * Selected menu/table/form item: emerald foreground with bold text only.
+     * Navigation never fills the row with a background color.
+     */
     public String selected(String text) {
-        return segment(text, ACCENT, SELECTED_BG, true);
+        return wrapBold(text, ACCENT);
     }
 
+    /** Focused form row: emerald bold text without a background fill. */
     public String highlight(String text) {
-        return segment(text, TEXT, HIGHLIGHT_BG, false);
+        return wrapBold(text, ACCENT);
     }
 
     public String successBadge(String text) {

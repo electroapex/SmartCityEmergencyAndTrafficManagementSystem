@@ -22,25 +22,38 @@ import com.smartcity.persistence.json.JsonFileStore;
 import com.smartcity.persistence.json.JsonMapperFactory;
 import com.smartcity.persistence.json.StorageInitializer;
 import com.smartcity.persistence.json.StorageLayout;
+import com.smartcity.persistence.repositories.AmbulanceJourneyRepository;
+import com.smartcity.persistence.repositories.AreaRepository;
 import com.smartcity.persistence.repositories.EmergencyRepository;
 import com.smartcity.persistence.repositories.HospitalRepository;
+import com.smartcity.persistence.repositories.HuffmanMessageRepository;
+import com.smartcity.persistence.repositories.JsonAmbulanceJourneyRepository;
+import com.smartcity.persistence.repositories.JsonAreaRepository;
 import com.smartcity.persistence.repositories.JsonEmergencyRepository;
 import com.smartcity.persistence.repositories.JsonHospitalRepository;
+import com.smartcity.persistence.repositories.JsonHuffmanMessageRepository;
 import com.smartcity.persistence.repositories.JsonPatientRepository;
+import com.smartcity.persistence.repositories.JsonReroutingHistoryRepository;
+import com.smartcity.persistence.repositories.JsonRoadHistoryRepository;
 import com.smartcity.persistence.repositories.JsonRoadRepository;
 import com.smartcity.persistence.repositories.JsonTrafficSignalRepository;
 import com.smartcity.persistence.repositories.PatientRepository;
+import com.smartcity.persistence.repositories.ReroutingHistoryRepository;
+import com.smartcity.persistence.repositories.RoadHistoryRepository;
 import com.smartcity.persistence.repositories.RoadRepository;
 import com.smartcity.persistence.repositories.TrafficSignalRepository;
+import com.smartcity.services.AmbulanceJourneyService;
 import com.smartcity.services.DataExportService;
 import com.smartcity.services.DashboardService;
 import com.smartcity.services.EmergencyService;
 import com.smartcity.services.EmergencyDispatchService;
 import com.smartcity.services.HealthCheckService;
+import com.smartcity.services.HuffmanService;
 import com.smartcity.services.HospitalAdmissionService;
 import com.smartcity.services.HospitalService;
 import com.smartcity.services.PatientService;
 import com.smartcity.services.RoadService;
+import com.smartcity.services.RouteService;
 import com.smartcity.services.SystemInfoService;
 import com.smartcity.services.TrafficSignalService;
 import org.slf4j.Logger;
@@ -96,6 +109,7 @@ public final class ApplicationBootstrap implements AutoCloseable {
             return ExitCodes.OK;
         });
         registerPersistence(mapper);
+        container.resolve(StorageInitializer.class).initialize();
 
         RootCommand rootCommand = container.create(RootCommand.class);
         this.commandLine = createCommandLine(rootCommand);
@@ -189,7 +203,17 @@ public final class ApplicationBootstrap implements AutoCloseable {
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
         container.register(PatientRepository.class, () -> new JsonPatientRepository(
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(AreaRepository.class, () -> new JsonAreaRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
         container.register(RoadRepository.class, () -> new JsonRoadRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(RoadHistoryRepository.class, () -> new JsonRoadHistoryRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(AmbulanceJourneyRepository.class, () -> new JsonAmbulanceJourneyRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(ReroutingHistoryRepository.class, () -> new JsonReroutingHistoryRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(HuffmanMessageRepository.class, () -> new JsonHuffmanMessageRepository(
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
         container.register(TrafficSignalRepository.class, () -> new JsonTrafficSignalRepository(
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
@@ -204,7 +228,20 @@ public final class ApplicationBootstrap implements AutoCloseable {
         container.register(PatientService.class, () -> new PatientService(
                 container.resolve(PatientRepository.class)));
         container.register(RoadService.class, () -> new RoadService(
-                container.resolve(RoadRepository.class)));
+                container.resolve(RoadRepository.class),
+                container.resolve(AreaRepository.class),
+                container.resolve(RoadHistoryRepository.class)));
+        container.register(RouteService.class, () -> new RouteService(
+                container.resolve(RoadService.class)));
+        container.register(AmbulanceJourneyService.class, () -> new AmbulanceJourneyService(
+                container.resolve(RoadService.class),
+                container.resolve(RouteService.class),
+                () -> container.resolve(EmergencyDispatchService.class),
+                () -> container.resolve(HospitalService.class),
+                container.resolve(AmbulanceJourneyRepository.class),
+                container.resolve(ReroutingHistoryRepository.class)));
+        container.register(HuffmanService.class, () -> new HuffmanService(
+                container.resolve(HuffmanMessageRepository.class)));
         container.register(TrafficSignalService.class, () -> new TrafficSignalService(
                 container.resolve(TrafficSignalRepository.class)));
         container.register(DashboardService.class, () -> new DashboardService(
@@ -231,7 +268,10 @@ public final class ApplicationBootstrap implements AutoCloseable {
                 container.resolve(HospitalRepository.class),
                 container.resolve(PatientRepository.class),
                 container.resolve(RoadRepository.class),
-                container.resolve(TrafficSignalRepository.class)));
+                container.resolve(TrafficSignalRepository.class),
+                container.resolve(AmbulanceJourneyRepository.class),
+                container.resolve(ReroutingHistoryRepository.class),
+                container.resolve(HuffmanMessageRepository.class)));
     }
 
     private static void configureLogging(ApplicationConfig config) {

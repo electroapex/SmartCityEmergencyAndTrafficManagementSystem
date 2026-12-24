@@ -25,12 +25,24 @@ public final class ChoiceField<T> implements FormField {
             boolean required,
             List<T> options,
             Function<T, String> labeler) {
+        this(key, label, required, options, labeler, 0);
+    }
+
+    public ChoiceField(
+            String key,
+            String label,
+            boolean required,
+            List<T> options,
+            Function<T, String> labeler,
+            int initialIndex) {
         this.key = Objects.requireNonNull(key, "key");
         this.label = Objects.requireNonNull(label, "label");
         this.required = required;
         this.options = List.copyOf(Objects.requireNonNull(options, "options"));
         this.labeler = Objects.requireNonNull(labeler, "labeler");
-        this.selectedIndex = this.options.isEmpty() ? -1 : 0;
+        this.selectedIndex = this.options.isEmpty()
+                ? -1
+                : Math.max(0, Math.min(initialIndex, this.options.size() - 1));
     }
 
     @Override

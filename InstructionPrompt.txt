@@ -25,7 +25,7 @@
 
 3. EXECUTION DISCIPLINE
 - Change only the requested scope. Ask before architecture, dependency, schema, or build changes.
-- Do not start Phase 07 or any later phase without explicit operator approval. Phase 06 is complete; Phase 07 is not started.
+- Do not start Phase 11 or any later phase without explicit operator approval. Phase 10 is complete; Phase 11 is not started.
 - No servers, daemons, background processes, or port bindings. This is a one-shot CLI. If something is started, stop it and confirm.
 - Never run interactive prompts or the full-screen console in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
 - Never edit secrets or `.env` files. There are none in this project today. If a change needs a secret, stop, name it, and wait.
@@ -45,11 +45,11 @@
   - `java -jar target/smartcity.jar system status`
   - `java -jar target/smartcity.jar system info --format json`
   - `java -jar target/smartcity.jar system health`
-  - `java -jar target/smartcity.jar emergency add` must exit `3`
+  - `java -jar target/smartcity.jar emergency add --type MEDICAL --location "Main St"` must exit `3`
   - `java -jar target/smartcity.jar bogus-command` must exit `2`
 - JSON output is machine-checked, not eyeballed. Example: `java -jar target/smartcity.jar system info --format json | python3 -m json.tool > /dev/null`.
 - Report the exact command and result. A green build claim requires the real output.
-- Current baseline: 273 tests, 0 failures (50 test classes). A change that reduces this baseline needs approval and explanation.
+- Current baseline: 382 tests, 0 failures (67 test classes). A change that reduces this baseline needs approval and explanation.
 
 5. SELF-MAINTAINING FILE
 - Update this file in the same turn when a documented fact changes: command tree, package layout, dependency versions, config keys, exit codes, build commands, test baseline, architecture rules.
@@ -65,7 +65,7 @@
 
 [PROJECT MAP - CURRENT FACTS]
 
-Facts below are Phase 06, verified 2026-12-24. Update them when the project changes.
+Facts below are Phase 10, verified 2026-12-25. Update them when the project changes.
 
 1. LAYOUT
 - Root: `pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`, `README.md`, `InstructionPrompt.txt`, `.gitignore`, `bin/smartcity`.
@@ -80,7 +80,7 @@ Facts below are Phase 06, verified 2026-12-24. Update them when the project chan
   - `cli/validation/` - `PositiveIntegerConverter`, `NonNegativeIntegerConverter`, `IdentifierConverter`, `NonBlankStringConverter`, `IsoDateConverter`.
   - `cli/interactive/` - `InteractivePrompt`, `PromptResult`, `SelectionModel`, `KeyReader`, `KeyStroke`, `TerminalKey`.
   - `config/` - `ApplicationConfig`, `ConfigLoader`, `ColorMode`, `LogLevel`.
-  - `domain/models/` - `SystemSnapshot`, `HealthCheckResult`, `HealthReport`, `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficTiming`, `TrafficSignal`, `TrafficOptimizationResult`, `CharacterFrequency`, `CompressedMessage`, `CompressionStatistics`, `CacheEntryMetadata`, `CacheStatistics`.
+  - `domain/models/` - `SystemSnapshot`, `HealthCheckResult`, `HealthReport`, `EmergencyCall`, `Hospital`, `Patient`, `Road`, `TrafficTiming`, `TrafficSignal`, `TrafficOptimizationResult`, `CharacterFrequency`, `CompressedMessage`, `CompressionStatistics`, `HuffmanFrequency`, `HuffmanCodeEntry`, `HuffmanMessageRecord`, `AmbulanceJourney`, `ReroutingEvent`, `RoadHistoryEntry`, `CacheEntryMetadata`, `CacheStatistics`.
   - `domain/enums/` - `HealthStatus`, `CityArea` (12 Lahore areas), `EmergencyPriority`, `EmergencyStatus`, `EmergencyType`, `HospitalStatus`, `PatientStatus`, `RoadStatus`, `TrafficPhase`.
   - `domain/interfaces/` - `HealthCheck`.
   - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`, `EmergencyService`, `EmergencyDispatchService`, `HospitalService`, `PatientService`, `RoadService`, `TrafficSignalService`, `DashboardService`.
@@ -113,9 +113,9 @@ Facts below are Phase 06, verified 2026-12-24. Update them when the project chan
 
 3. PERSISTENCE / DATA MODEL
 - No database. No ORM, no migrations, no SQL. Do not add one without approval.
-- JSON storage is implemented under `persistence/`. The storage root is `ApplicationConfig.dataDirectory` (default `$SMARTCITY_HOME/data`); `StorageLayout` defines `emergencies/emergency_calls.json`, `hospitals/{hospitals,patients}.json`, `roads/{areas,roads}.json`, `traffic/signals.json`, `communication/messages.json`, `cache/cache_metadata.json` and `backups/`.
+- JSON storage is implemented under `persistence/`. The storage root is `ApplicationConfig.dataDirectory` (default `$SMARTCITY_HOME/data`); `StorageLayout` defines `emergencies/emergency_calls.json`, `hospitals/{hospitals,patients}.json`, `roads/{areas,roads,road_history}.json`, `ambulances/{ambulance_journeys,rerouting_history}.json`, `traffic/signals.json`, `communication/messages.json` (Huffman message records), `cache/cache_metadata.json` and `backups/`. Storage is initialized at bootstrap so `roads/areas.json` always contains the 12 Lahore areas.
 - `JsonFileStore` is the only JSON file gateway: missing or zero-byte files read as empty, invalid JSON is reported and the original is preserved, and writes use a same-directory temporary file, disk flush and atomic move. `StorageInitializer` creates directories and seeds the 12-area catalog without overwriting corrupt data.
-- `Repository<T,ID>` + `JsonCollectionStore` enforce unique IDs and read-before-write. Implementations: `JsonEmergencyRepository`, `JsonHospitalRepository`, `JsonPatientRepository`, `JsonRoadRepository`, `JsonTrafficSignalRepository`.
+- `Repository<T,ID>` + `JsonCollectionStore` enforce unique IDs and read-before-write. Implementations: `JsonEmergencyRepository`, `JsonHospitalRepository`, `JsonPatientRepository`, `JsonAreaRepository`, `JsonRoadRepository`, `JsonRoadHistoryRepository`, `JsonAmbulanceJourneyRepository`, `JsonReroutingHistoryRepository`, `JsonHuffmanMessageRepository`, `JsonTrafficSignalRepository`.
 - `RepositoryTransaction` compensates multi-file writes in reverse order; `HospitalAdmissionService` uses it for admit/transfer/discharge so bed availability and patient state stay consistent on failure.
 - `BackupService`/`RestoreService`: timestamped directory or zip backups with SHA-256 manifests, validation before restore, a mandatory pre-restore safety backup, and rollback on failure. `DataExportService` writes a portable `DataBundle`.
 - Domain records currently model runtime facts: `SystemSnapshot` (application/runtime/OS/memory/storage), `HealthReport`, `HealthCheckResult`. `HealthStatus` is `UP|DEGRADED|DOWN`; `HealthReport.overallStatus()` applies worst-status-wins.
@@ -150,10 +150,10 @@ Facts below are Phase 06, verified 2026-12-24. Update them when the project chan
 - `system health` returns `0` only when every check is `UP`; otherwise `4`.
 - `system status` is informational and returns `0`; `system health` is the health gate.
 - Help is globally structured by the help factory: `Options`/`Commands`/`Arguments` headings, declaration-order options and required-option markers. Group footers show one example per subcommand.
-- `smartcity interactive` opens the full-screen dashboard console (JLine `Terminal`, ANSI alternate screen). It has twelve modules, keyboard menus, validated forms, paginated tables, confirmations and success/error notifications; implemented modules call the service layer and planned modules say so explicitly. Emergency Management is the Phase 05 dispatch console; Hospital Management is the Phase 06 console with hospital CRUD, patient admission/search/update/discharge, bed availability and AVL Tree Inspection. Bare `smartcity` opens it when a terminal is attached and prints help otherwise. It always restores the screen on exit.
+- `smartcity interactive` opens the full-screen dashboard console (JLine `Terminal`, ANSI alternate screen). It has twelve modules, keyboard menus, validated forms, paginated tables, confirmations and success/error notifications; implemented modules call the service layer and planned modules say so explicitly. Emergency Management is the Phase 05 dispatch console; Hospital Management is the Phase 06 console; Road Network Management is the Phase 07 console with 12-area dashboard KPIs, area/road tables, add/close/reopen/update/remove forms, closure history, adjacency-list inspection and BFS/DFS connectivity analysis; Route Optimization is the Phase 08 console with route dashboard KPIs, a source/destination/objective form, ordered route results, algorithm comparison and previous results; Phase 09 extends Road Network Management with Road Closure Management (road table, close/reopen with affected-journey confirmation, closed roads, affected journeys) and Route Optimization with Plan Ambulance Journey, Active Ambulance Journeys (detail, lifecycle, history), Simulate Road Closure and filtered Rerouting History. Communication & Compression is the Phase 10 console with multiline message input (`TextAreaField`), encode results, frequency table, Huffman tree inspection, character codes, compression statistics, message history and decode verification. Bare `smartcity` opens it when a terminal is attached and prints help otherwise. It always restores the screen on exit.
 
 7. CLI COMMAND TREE
-- Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `data export`, `data backup`, `data restore`, `interactive`.
+- Implemented: `system status`, `system info [--format table|json]`, `system health [--min-free-space MB] [--format table|json]` (default 100 MB), `emergency list`, `hospital list`, `hospital patient`, `road list`, `road add`, `road close`, `road reopen`, `road graph`, `route dijkstra`, `route astar`, `route compare`, `communication encode`, `communication decode`, `data export`, `data backup`, `data restore`, `interactive`.
 - Planned (exit `3` with a clear message): every other leaf below. Every leaf declares realistic options/positionals, defaults, converters and examples; validation runs before the unavailable message.
 - Root options: `-h/--help`, `-V/--version` (version only at the root), `-v/--verbose` and `--no-color` (both inherited by every subcommand). Every command inherits `-h/--help` from `BaseCommand`; do not duplicate help options.
 - A group command with no subcommand prints its own usage and returns `0` (`GroupCommand`).
@@ -186,7 +186,7 @@ smartcity
 
 [PHASE & DSA RULES - ACTIVE]
 
-- PHASE GATE: Phase 06 (Hospital & Patient Management with custom AVL Tree) is complete. Do not start Phase 07 automatically. Wait for explicit operator approval.
+- PHASE GATE: Phase 10 (Emergency Message Compression with custom Huffman coding) is complete. Do not start Phase 11 automatically. Wait for explicit operator approval.
 - The full-screen console is the primary interactive interface; direct command syntax remains available for scripting and automation. Do not replace it with a numbered menu or a GUI.
 - DSA code lives in `algorithms/` and nowhere else. It must not depend on `cli`, `config`, `persistence`, or third-party libraries unless the algorithm genuinely needs them.
 - Implement real data structures and algorithms, not wrappers around `java.util` collections, when the assignment requires a hand-built structure. Add focused JUnit tests for empty, single-element, duplicate, and boundary inputs.
@@ -194,8 +194,13 @@ smartcity
 - Keep the CLI thin: algorithms return results, services coordinate, commands format. Never put a heap, tree, graph, or shortest-path implementation inside a command class.
 - The emergency priority queue is the hand-built `EmergencyMinHeap`, ordered by `EmergencyOrdering` (priority level, then arrival sequence). Never substitute `java.util.PriorityQueue` or another heap.
 - The hospital patient index is the hand-built `HospitalAVLTree` with distinct LL, RR, LR and RL rotation helpers. Never substitute `TreeMap`, `TreeSet` or a built-in balanced tree.
+- The city road network is the hand-built `CityRoadGraph` using adjacency lists only, with BFS, DFS, connectivity and validation. Never substitute an adjacency matrix or a third-party graph library. JSON repositories remain the source of truth; graph internals are rebuilt on demand and never persisted.
+- Route optimization uses `DijkstraRouteFinder` and `AStarRouteFinder` over `CityRoadGraph` with the shared hand-built `BinaryMinHeap<T>` (no `PriorityQueue` or shortest-path library). The A* heuristic must stay admissible and consistent; recalibrate/retest it if costs or coordinates change. Closed roads are excluded and one-way roads honored by both algorithms; both must receive the same edge-cost function.
+- Ambulance journeys and rerouting use `AmbulanceJourneyService`: close/reopen/status changes must recalculate affected active journeys with each journey's assigned algorithm/objective and append persisted `ReroutingEvent` history. Simulation must run on an in-memory graph copy and write nothing. Keep `EmergencyDispatchService` integration and startup reconciliation; never persist graph internals.
+- Huffman compression uses the hand-built `HuffmanNode`, `HuffmanTree`, `HuffmanEncoder` and `HuffmanDecoder` with the custom `BinaryMinHeap`; never use a compression library or `PriorityQueue`. Symbols are Unicode code points and sizes are UTF-8 bytes. Report encoded payload bytes and total stored bytes (payload + frequency/code metadata) separately; never claim payload-only savings as total storage savings. Persist frequency and code metadata so decoding rebuilds and verifies the tree after restart; reject invalid bit sequences safely.
 - All TUI colors come from `TuiTheme`; never hardcode ANSI colors or use blue/cyan in a screen. This blue-free premium palette is locked for Phase 07 and all later phases: canvas `#0F1419`, panel `#171E26`, header `#1B2621`, footer `#141B22`, border `#33423C`, emerald `#34D399`, warning `#FBBF24`, error `#FB7185`, critical `#F43F5E`, violet `#C084FC`, teal `#2DD4BF`, amber `#F59E0B`, lime `#A3E635`, text `#F2F6F3`/`#C4D1C8`/`#8FA398`.
 - Every menu option keeps a clear, maintained description visible beneath the option; structured tables use `TableScreen` with boxed borders, proportional column widths and pagination.
+- Selection and focus never change row background colors: `TuiTheme.selected`/`highlight` use emerald foreground + bold only (no background fill). Do not reintroduce green/selected background fills on navigation options, table rows or form fields.
 - The bonus hospital LRU cache must be hand-built from a custom HashMap plus a doubly linked list. Never substitute `java.util.LinkedHashMap` or a ready-made cache.
 - JSON repositories live in `persistence/` and are the only code that touches data files; the CLI never does. Keep atomic writes, corruption preservation and backup validation intact when extending storage.
 - Use `JsonMapperFactory` for all JSON I/O. Never add Jackson annotations to domain types; the mapper already suppresses derived `isX()` accessors.

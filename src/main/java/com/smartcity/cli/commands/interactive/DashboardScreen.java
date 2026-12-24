@@ -113,7 +113,7 @@ public final class DashboardScreen implements TuiScreen {
             lines.add(label);
             String description = "      " + item.description();
             lines.add(isSelected
-                    ? theme.infoBadge(" " + TextWidth.truncate(description, width - 2))
+                    ? theme.lime(" " + TextWidth.truncate(description, width - 2))
                     : theme.secondary(TextWidth.truncate(description, width)));
         }
         if (showCounter) {

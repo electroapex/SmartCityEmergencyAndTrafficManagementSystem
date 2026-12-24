@@ -5,9 +5,12 @@ import com.smartcity.common.utilities.AppVersion;
 import com.smartcity.persistence.DataBundle;
 import com.smartcity.persistence.ExportResult;
 import com.smartcity.persistence.json.JsonFileStore;
+import com.smartcity.persistence.repositories.AmbulanceJourneyRepository;
 import com.smartcity.persistence.repositories.EmergencyRepository;
 import com.smartcity.persistence.repositories.HospitalRepository;
+import com.smartcity.persistence.repositories.HuffmanMessageRepository;
 import com.smartcity.persistence.repositories.PatientRepository;
+import com.smartcity.persistence.repositories.ReroutingHistoryRepository;
 import com.smartcity.persistence.repositories.RoadRepository;
 import com.smartcity.persistence.repositories.TrafficSignalRepository;
 
@@ -27,6 +30,9 @@ public final class DataExportService {
     private final PatientRepository patientRepository;
     private final RoadRepository roadRepository;
     private final TrafficSignalRepository trafficSignalRepository;
+    private final AmbulanceJourneyRepository ambulanceJourneyRepository;
+    private final ReroutingHistoryRepository reroutingHistoryRepository;
+    private final HuffmanMessageRepository huffmanMessageRepository;
 
     public DataExportService(
             JsonFileStore fileStore,
@@ -34,13 +40,22 @@ public final class DataExportService {
             HospitalRepository hospitalRepository,
             PatientRepository patientRepository,
             RoadRepository roadRepository,
-            TrafficSignalRepository trafficSignalRepository) {
+            TrafficSignalRepository trafficSignalRepository,
+            AmbulanceJourneyRepository ambulanceJourneyRepository,
+            ReroutingHistoryRepository reroutingHistoryRepository,
+            HuffmanMessageRepository huffmanMessageRepository) {
         this.fileStore = Objects.requireNonNull(fileStore, "fileStore");
         this.emergencyRepository = Objects.requireNonNull(emergencyRepository, "emergencyRepository");
         this.hospitalRepository = Objects.requireNonNull(hospitalRepository, "hospitalRepository");
         this.patientRepository = Objects.requireNonNull(patientRepository, "patientRepository");
         this.roadRepository = Objects.requireNonNull(roadRepository, "roadRepository");
         this.trafficSignalRepository = Objects.requireNonNull(trafficSignalRepository, "trafficSignalRepository");
+        this.ambulanceJourneyRepository = Objects.requireNonNull(
+                ambulanceJourneyRepository, "ambulanceJourneyRepository");
+        this.reroutingHistoryRepository = Objects.requireNonNull(
+                reroutingHistoryRepository, "reroutingHistoryRepository");
+        this.huffmanMessageRepository = Objects.requireNonNull(
+                huffmanMessageRepository, "huffmanMessageRepository");
     }
 
     public ExportResult export(Path outputFile, boolean overwrite) {
@@ -62,7 +77,10 @@ public final class DataExportService {
                 hospitalRepository.findAll(),
                 patientRepository.findAll(),
                 roadRepository.findAll(),
-                trafficSignalRepository.findAll());
+                trafficSignalRepository.findAll(),
+                ambulanceJourneyRepository.findAll(),
+                reroutingHistoryRepository.findAll(),
+                huffmanMessageRepository.findAll());
 
         fileStore.write(target, bundle);
         return new ExportResult(
@@ -71,6 +89,9 @@ public final class DataExportService {
                 bundle.hospitals().size(),
                 bundle.patients().size(),
                 bundle.roads().size(),
-                bundle.trafficSignals().size());
+                bundle.trafficSignals().size(),
+                bundle.ambulanceJourneys().size(),
+                bundle.reroutingHistory().size(),
+                bundle.huffmanMessages().size());
     }
 }

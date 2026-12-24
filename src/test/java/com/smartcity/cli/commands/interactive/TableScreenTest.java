@@ -82,6 +82,28 @@ class TableScreenTest {
         assertTrue(backed.get());
     }
 
+    @Test
+    void boxedTableFitsInsideTheAvailableWidth() {
+        TableScreen<String> table = new TableScreen<>(
+                "Wide Table",
+                () -> List.of("Gulberg Main Boulevard", "Model Town Link Road"),
+                List.of(
+                        TableColumn.of("ID", value -> value),
+                        TableColumn.of("Status", value -> "OPEN"),
+                        TableColumn.of("Distance", value -> "12.50 km")),
+                row -> ScreenResult.none(),
+                ScreenResult::pop,
+                plain);
+
+        List<String> body = table.body(100, 20);
+
+        for (String line : body) {
+            assertTrue(line.length() <= 100, () -> "line exceeds width: " + line);
+        }
+        assertTrue(body.stream().anyMatch(line -> line.contains("┌") && line.contains("┐")));
+        assertTrue(body.stream().anyMatch(line -> line.contains("100-char table")));
+    }
+
     private TableScreen<String> table(
             List<String> data, AtomicReference<String> selected, AtomicBoolean backed) {
         return new TableScreen<>(

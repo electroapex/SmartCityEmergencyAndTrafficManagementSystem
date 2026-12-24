@@ -106,7 +106,10 @@ public final class DataScreens {
                             "Hospitals: " + result.hospitals(),
                             "Patients: " + result.patients(),
                             "Roads: " + result.roads(),
-                            "Traffic signals: " + result.trafficSignals())));
+                            "Traffic signals: " + result.trafficSignals(),
+                            "Ambulance journeys: " + result.ambulanceJourneys(),
+                            "Rerouting events: " + result.reroutingEvents(),
+                            "Huffman messages: " + result.huffmanMessages())));
         }, ScreenResult::pop, style);
     }
 }

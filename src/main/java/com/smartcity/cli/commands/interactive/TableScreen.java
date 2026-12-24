@@ -75,7 +75,7 @@ public final class TableScreen<T> implements TuiScreen {
         lines.add("");
         lines.add(theme.border(border('┌', '─', '┬', '┐', widths)));
         lines.add(renderRow(
-                columns.stream().map(TableColumn::header).toList(), widths, false, true));
+                columns.stream().map(TableColumn::header).toList(), widths, false, true, theme));
         lines.add(theme.border(border('├', '─', '┼', '┤', widths)));
         for (int offset = 0; offset < pageRows.size(); offset++) {
             int index = page * PAGE_SIZE + offset;
@@ -86,11 +86,13 @@ public final class TableScreen<T> implements TuiScreen {
                             .toList(),
                     widths,
                     index == selectedIndex,
-                    false));
+                    false,
+                    theme));
         }
         lines.add(theme.border(border('└', '─', '┴', '┘', widths)));
         lines.add("");
-        lines.add(theme.dim("  " + sum(widths) + " chars  │  PgUp/PgDn page  │  Enter inspect  │  ← back"));
+        lines.add(theme.dim("  " + (sum(widths) + columns.size() * CELL_PADDING + columns.size() + 1)
+                + "-char table  │  PgUp/PgDn page  │  Enter inspect  │  ← back"));
         return lines;
     }
 
@@ -116,14 +118,43 @@ public final class TableScreen<T> implements TuiScreen {
     }
 
     /**
-     * Allocates column widths in proportion to each column's natural content
-     * width, so wide columns (description, arrival time) get the extra space
-     * instead of being truncated while short columns waste room.
+     * Allocates column widths by largest-remainder proportional share of each
+     * column's excess over the minimum width. Wide columns receive more room
+     * while short columns stay legible even on tables with many columns.
      */
     private int[] columnWidths(List<T> pageRows, int width) {
+        return columnWidths(columns, pageRows, width);
+    }
+
+    /** Renders a non-interactive boxed table, used inside composite screens. */
+    public static <T> List<String> renderTable(
+            List<TableColumn<T>> columns, List<T> rows, int width, TuiTheme theme) {
+        Objects.requireNonNull(columns, "columns");
+        Objects.requireNonNull(rows, "rows");
+        Objects.requireNonNull(theme, "theme");
+        if (columns.isEmpty() || rows.isEmpty()) {
+            return List.of();
+        }
+        int[] widths = columnWidths(columns, rows, width);
+        List<String> lines = new ArrayList<>();
+        lines.add(theme.border(border('┌', '─', '┬', '┐', widths)));
+        lines.add(renderRow(
+                columns.stream().map(TableColumn::header).toList(), widths,
+                false, true, theme));
+        lines.add(theme.border(border('├', '─', '┼', '┤', widths)));
+        for (T row : rows) {
+            lines.add(renderRow(
+                    columns.stream().map(column -> column.value().apply(row)).toList(),
+                    widths, false, false, theme));
+        }
+        lines.add(theme.border(border('└', '─', '┴', '┘', widths)));
+        return lines;
+    }
+
+    private static <T> int[] columnWidths(
+            List<TableColumn<T>> columns, List<T> pageRows, int width) {
         int columnCount = columns.size();
         int[] natural = new int[columnCount];
-        double[] desired = new double[columnCount];
 
         for (int index = 0; index < columnCount; index++) {
             natural[index] = TextWidth.visibleLength(columns.get(index).header());
@@ -132,49 +163,62 @@ public final class TableScreen<T> implements TuiScreen {
                         natural[index],
                         TextWidth.visibleLength(columns.get(index).value().apply(row)));
             }
-            desired[index] = Math.max(MIN_COLUMN_WIDTH, natural[index] + 1);
         }
 
-        int separators = (columnCount + 1) * (CELL_PADDING - 1) + columnCount + 1;
+        // Rendered width = 1 leading border + n*(width + 2 padding) + n trailing borders.
+        int separators = columnCount * CELL_PADDING + columnCount + 1;
         int available = Math.max(columnCount * MIN_COLUMN_WIDTH, width - separators);
         int[] fitted = new int[columnCount];
-
-        if (sum(desired) <= available) {
-            for (int index = 0; index < columnCount; index++) {
-                fitted[index] = (int) Math.ceil(desired[index]);
+        int[] base = new int[columnCount];
+        int baseTotal = 0;
+        for (int index = 0; index < columnCount; index++) {
+            int header = TextWidth.visibleLength(columns.get(index).header());
+            base[index] = Math.min(natural[index],
+                    Math.max(MIN_COLUMN_WIDTH, header));
+            baseTotal += base[index];
+        }
+        if (baseTotal > available) {
+            // Too many wide headers: fall back to minimum widths and share the rest.
+            int[] minimum = new int[columnCount];
+            java.util.Arrays.fill(minimum, MIN_COLUMN_WIDTH);
+            int extra = available - sum(minimum);
+            for (int offset = 0; offset < extra; offset++) {
+                minimum[offset % columnCount]++;
             }
-            int surplus = available - sum(fitted);
-            int widest = widest(fitted);
-            fitted[widest] += surplus;
+            return minimum;
+        }
+        System.arraycopy(base, 0, fitted, 0, columnCount);
+        int distributable = available - baseTotal;
+
+        double[] excess = new double[columnCount];
+        double totalExcess = 0;
+        for (int index = 0; index < columnCount; index++) {
+            excess[index] = Math.max(0, natural[index] + 1 - base[index]);
+            totalExcess += excess[index];
+        }
+        if (totalExcess <= 0) {
+            for (int offset = 0; offset < distributable; offset++) {
+                fitted[offset % columnCount]++;
+            }
             return fitted;
         }
 
-        double scale = available / sum(desired);
+        double[] exact = new double[columnCount];
         for (int index = 0; index < columnCount; index++) {
-            fitted[index] = Math.max(MIN_COLUMN_WIDTH, (int) Math.floor(desired[index] * scale));
+            exact[index] = distributable * excess[index] / totalExcess;
+            fitted[index] += (int) Math.floor(exact[index]);
         }
-        while (sum(fitted) > available) {
-            int widest = widest(fitted);
-            if (fitted[widest] <= MIN_COLUMN_WIDTH) {
-                break;
-            }
-            fitted[widest]--;
+        Integer[] order = new Integer[columnCount];
+        for (int index = 0; index < columnCount; index++) {
+            order[index] = index;
         }
-        int leftover = available - sum(fitted);
-        if (leftover > 0) {
-            fitted[widest(natural)] += leftover;
+        java.util.Arrays.sort(order, java.util.Comparator.comparingDouble(
+                (Integer index) -> exact[index] - Math.floor(exact[index])).reversed());
+        int leftover = Math.max(0, available - sum(fitted));
+        for (int offset = 0; offset < leftover; offset++) {
+            fitted[order[offset % columnCount]]++;
         }
         return fitted;
-    }
-
-    private static int widest(int[] values) {
-        int widest = 0;
-        for (int index = 1; index < values.length; index++) {
-            if (values[index] > values[widest]) {
-                widest = index;
-            }
-        }
-        return widest;
     }
 
     private static int sum(int[] values) {
@@ -185,15 +229,8 @@ public final class TableScreen<T> implements TuiScreen {
         return total;
     }
 
-    private static int sum(double[] values) {
-        double total = 0;
-        for (double value : values) {
-            total += value;
-        }
-        return (int) total;
-    }
-
-    private String renderRow(List<String> cells, int[] widths, boolean selected, boolean header) {
+    private static String renderRow(
+            List<String> cells, int[] widths, boolean selected, boolean header, TuiTheme theme) {
         StringBuilder line = new StringBuilder(theme.border("│"));
         for (int index = 0; index < widths.length; index++) {
             String cell = TextWidth.truncate(

@@ -3,6 +3,7 @@ package com.smartcity.cli.formatters;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TuiThemeTest {
@@ -18,8 +19,6 @@ class TuiThemeTest {
         assertEquals("#C4D1C8", TuiTheme.TEXT_SECONDARY);
         assertEquals("#8FA398", TuiTheme.TEXT_MUTED);
         assertEquals("#34D399", TuiTheme.ACCENT);
-        assertEquals("#1E4031", TuiTheme.SELECTED_BG);
-        assertEquals("#26543F", TuiTheme.HIGHLIGHT_BG);
         assertEquals("#34D399", TuiTheme.SUCCESS);
         assertEquals("#FBBF24", TuiTheme.WARNING);
         assertEquals("#FB7185", TuiTheme.ERROR);
@@ -47,6 +46,9 @@ class TuiThemeTest {
         assertTrue(theme.enter().contains("\u001B[38;2;15;20;25m"));
         assertTrue(theme.header("x").contains("\u001B[48;2;27;38;33m"));
         assertTrue(theme.selected("x").contains("\u001B[38;2;52;211;153m"));
+        assertTrue(theme.selected("x").contains("\u001B[1m"));
+        assertFalse(theme.selected("x").contains("\u001B[48;"));
+        assertFalse(theme.highlight("x").contains("\u001B[48;"));
         assertTrue(theme.successBadge("x").contains("\u001B[38;2;52;211;153m"));
         assertTrue(theme.critical("x").contains("\u001B[38;2;244;63;94m"));
         assertTrue(theme.violet("x").contains("\u001B[38;2;192;132;252m"));

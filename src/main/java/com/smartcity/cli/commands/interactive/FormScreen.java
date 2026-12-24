@@ -57,11 +57,19 @@ public final class FormScreen implements TuiScreen {
             FormField field = fields.get(index);
             boolean focused = focusIndex == index;
             String marker = focused ? "› " : "  ";
-            String line = marker
-                    + TextWidth.padRight(field.label(), labelWidth)
-                    + ": "
-                    + field.displayValue(focused);
-            lines.add(focused ? theme.highlight(line) : theme.secondary(line));
+            String prefix = marker + TextWidth.padRight(field.label(), labelWidth) + ": ";
+            String[] valueLines = field.displayValue(focused).split("\n", -1);
+            int visibleLines = Math.min(valueLines.length, 5);
+            for (int lineIndex = 0; lineIndex < visibleLines; lineIndex++) {
+                String line = lineIndex == 0
+                        ? prefix + valueLines[0]
+                        : " ".repeat(prefix.length()) + valueLines[lineIndex];
+                lines.add(focused ? theme.highlight(line) : theme.secondary(line));
+            }
+            if (valueLines.length > visibleLines) {
+                lines.add(theme.dim(" ".repeat(prefix.length()) + "… "
+                        + (valueLines.length - visibleLines) + " more line(s)"));
+            }
             if (field.error() != null) {
                 lines.add("    " + theme.errorBadge("✖ " + field.error()));
             }
@@ -90,7 +98,9 @@ public final class FormScreen implements TuiScreen {
             }
             case ENTER -> {
                 FormField current = focusedField();
-                if (current != null && current.isChoice()) {
+                if (current != null && current.isMultiline()) {
+                    current.handleKey(key);
+                } else if (current != null && current.isChoice()) {
                     focusIndex = nextFieldIndex();
                 } else if (focusIndex == fields.size()) {
                     return submit();
@@ -193,7 +203,7 @@ public final class FormScreen implements TuiScreen {
 
     @Override
     public String footerHints() {
-        return "Tab/Shift+Tab fields  ↑/↓ move  ←/→ edit  Enter next/submit  Esc cancel";
+        return "Tab/Shift+Tab fields  ↑/↓ move  ←/→ edit  Enter next/newline/submit  Esc cancel";
     }
 
     @Override

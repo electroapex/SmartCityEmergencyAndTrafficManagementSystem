@@ -54,6 +54,22 @@ public record StorageLayout(Path root) {
         return roadsDirectory().resolve("roads.json");
     }
 
+    public Path roadHistoryFile() {
+        return roadsDirectory().resolve("road_history.json");
+    }
+
+    public Path ambulancesDirectory() {
+        return root.resolve("ambulances");
+    }
+
+    public Path ambulanceJourneysFile() {
+        return ambulancesDirectory().resolve("ambulance_journeys.json");
+    }
+
+    public Path reroutingHistoryFile() {
+        return ambulancesDirectory().resolve("rerouting_history.json");
+    }
+
     public Path trafficDirectory() {
         return root.resolve("traffic");
     }
@@ -88,6 +104,7 @@ public record StorageLayout(Path root) {
                 emergenciesDirectory(),
                 hospitalsDirectory(),
                 roadsDirectory(),
+                ambulancesDirectory(),
                 trafficDirectory(),
                 communicationDirectory(),
                 cacheDirectory(),
