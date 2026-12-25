@@ -1,11 +1,13 @@
 package com.smartcity.services;
 
 import com.smartcity.algorithms.HospitalAVLTree;
+import com.smartcity.algorithms.HospitalLRUCache;
 import com.smartcity.common.exceptions.DomainRuleException;
 import com.smartcity.common.exceptions.EntityNotFoundException;
 import com.smartcity.common.exceptions.SmartCityException;
 import com.smartcity.domain.enums.CityArea;
 import com.smartcity.domain.enums.PatientStatus;
+import com.smartcity.domain.models.CacheStatistics;
 import com.smartcity.domain.models.Hospital;
 import com.smartcity.domain.models.Patient;
 import com.smartcity.persistence.RepositoryTransaction;
@@ -28,9 +30,12 @@ import java.util.Optional;
  */
 public final class HospitalService {
 
+    private static final int DEFAULT_CACHE_CAPACITY = 32;
+
     private final HospitalRepository hospitalRepository;
     private final PatientRepository patientRepository;
     private final HospitalAVLTree<Patient> activePatients = new HospitalAVLTree<>();
+    private final HospitalLRUCache<String, Object> cache = new HospitalLRUCache<>(DEFAULT_CACHE_CAPACITY);
 
     public HospitalService(HospitalRepository hospitalRepository, PatientRepository patientRepository) {
         this.hospitalRepository = Objects.requireNonNull(hospitalRepository, "hospitalRepository");
@@ -73,7 +78,9 @@ public final class HospitalService {
                 emergencyCapacity,
                 contactNumber == null ? existing.contactNumber() : contactNumber,
                 status);
-        return hospitalRepository.update(updated);
+        Hospital saved = hospitalRepository.update(updated);
+        cache.put(hospitalCacheKey(saved.hospitalId()), saved);
+        return saved;
     }
 
     public boolean deleteHospital(String hospitalId) {
@@ -87,7 +94,11 @@ public final class HospitalService {
                     "Cannot delete hospital '" + hospitalId + "' while " + occupied
                             + " patient(s) are admitted.");
         }
-        return hospitalRepository.deleteById(hospitalId);
+        boolean deleted = hospitalRepository.deleteById(hospitalId);
+        if (deleted) {
+            cache.remove(hospitalCacheKey(hospitalId));
+        }
+        return deleted;
     }
 
     public List<Hospital> findAllHospitals() {
@@ -97,7 +108,46 @@ public final class HospitalService {
     }
 
     public Optional<Hospital> findHospital(String hospitalId) {
-        return hospitalRepository.findById(hospitalId);
+        String key = hospitalCacheKey(hospitalId);
+        Optional<Object> cached = cache.get(key);
+        if (cached.isPresent() && cached.get() instanceof Hospital hospital) {
+            return Optional.of(hospital);
+        }
+        Optional<Hospital> found = hospitalRepository.findById(hospitalId);
+        found.ifPresent(hospital -> cache.put(key, hospital));
+        return found;
+    }
+
+    public CacheStatistics cacheStatistics() {
+        return cache.statistics();
+    }
+
+    public List<HospitalLRUCache.CacheEntry<String, Object>> cacheEntriesMostRecentFirst() {
+        return cache.entriesMostRecentFirst();
+    }
+
+    public void setCacheCapacity(int newCapacity) {
+        cache.setCapacity(newCapacity);
+    }
+
+    public void clearCache() {
+        cache.clear();
+    }
+
+    public void invalidateHospitalCache(String hospitalId) {
+        cache.remove(hospitalCacheKey(hospitalId));
+    }
+
+    public void invalidatePatientCache(String patientId) {
+        cache.remove(patientCacheKey(patientId));
+    }
+
+    private static String hospitalCacheKey(String hospitalId) {
+        return "H:" + hospitalId;
+    }
+
+    private static String patientCacheKey(String patientId) {
+        return "P:" + patientId;
     }
 
     public List<Hospital> searchHospitals(String query) {
@@ -146,6 +196,7 @@ public final class HospitalService {
                 () -> hospitalRepository.update(withBedUsed),
                 () -> hospitalRepository.update(hospital));
         activePatients.insert(admitted.patientId(), admitted);
+        cache.put(hospitalCacheKey(withBedUsed.hospitalId()), withBedUsed);
         return admitted;
     }
 
@@ -170,6 +221,7 @@ public final class HospitalService {
                 () -> hospitalRepository.update(withBedFreed),
                 () -> hospitalRepository.update(hospital));
         activePatients.remove(patientId);
+        cache.put(hospitalCacheKey(withBedFreed.hospitalId()), withBedFreed);
         return discharged;
     }
 

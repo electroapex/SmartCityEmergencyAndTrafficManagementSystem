@@ -78,6 +78,10 @@ public record StorageLayout(Path root) {
         return trafficDirectory().resolve("signals.json");
     }
 
+    public Path trafficOptimizationsFile() {
+        return trafficDirectory().resolve("optimizations.json");
+    }
+
     public Path communicationDirectory() {
         return root.resolve("communication");
     }

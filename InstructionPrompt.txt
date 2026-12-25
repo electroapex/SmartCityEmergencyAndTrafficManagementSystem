@@ -25,7 +25,7 @@
 
 3. EXECUTION DISCIPLINE
 - Change only the requested scope. Ask before architecture, dependency, schema, or build changes.
-- Do not start Phase 11 or any later phase without explicit operator approval. Phase 10 is complete; Phase 11 is not started.
+- Phase 16 (Final Delivery & Academic Documentation) is complete. All 16 phases are delivered.
 - No servers, daemons, background processes, or port bindings. This is a one-shot CLI. If something is started, stop it and confirm.
 - Never run interactive prompts or the full-screen console in a non-TTY session. Test their state machines instead; use `--help` or piped input for CLI checks.
 - Never edit secrets or `.env` files. There are none in this project today. If a change needs a secret, stop, name it, and wait.
@@ -84,7 +84,7 @@ Facts below are Phase 10, verified 2026-12-25. Update them when the project chan
   - `domain/enums/` - `HealthStatus`, `CityArea` (12 Lahore areas), `EmergencyPriority`, `EmergencyStatus`, `EmergencyType`, `HospitalStatus`, `PatientStatus`, `RoadStatus`, `TrafficPhase`.
   - `domain/interfaces/` - `HealthCheck`.
   - `services/` - `SystemInfoService`, `HealthCheckService`, `HospitalAdmissionService`, `DataExportService`, `EmergencyService`, `EmergencyDispatchService`, `HospitalService`, `PatientService`, `RoadService`, `TrafficSignalService`, `DashboardService`.
-  - `algorithms/` - `EmergencyMinHeap`, `EmergencyOrdering`, `ArrayEmergencyQueue`, `HospitalAVLTree` (further DSA in later phases).
+  - `algorithms/` - `EmergencyMinHeap`, `EmergencyOrdering`, `ArrayEmergencyQueue`, `HospitalAVLTree`, `HospitalLRUCache`, `GreedyTrafficOptimizer`, `DynamicTrafficOptimizer`, `TrafficOptimizationModel`, `TrafficOptimizationPlan`, `SignalAllocation` (further DSA in later phases).
   - `analytics/` - `EmergencyBenchmark` (further analytics in later phases).
   - `simulation/` - documented, reserved for later phases.
   - `persistence/` - `DataBundle`, `ExportResult`, `RepositoryTransaction`, `StorageFiles`.

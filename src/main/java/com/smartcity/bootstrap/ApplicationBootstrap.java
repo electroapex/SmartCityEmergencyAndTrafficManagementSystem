@@ -36,11 +36,13 @@ import com.smartcity.persistence.repositories.JsonPatientRepository;
 import com.smartcity.persistence.repositories.JsonReroutingHistoryRepository;
 import com.smartcity.persistence.repositories.JsonRoadHistoryRepository;
 import com.smartcity.persistence.repositories.JsonRoadRepository;
+import com.smartcity.persistence.repositories.JsonTrafficOptimizationRepository;
 import com.smartcity.persistence.repositories.JsonTrafficSignalRepository;
 import com.smartcity.persistence.repositories.PatientRepository;
 import com.smartcity.persistence.repositories.ReroutingHistoryRepository;
 import com.smartcity.persistence.repositories.RoadHistoryRepository;
 import com.smartcity.persistence.repositories.RoadRepository;
+import com.smartcity.persistence.repositories.TrafficOptimizationRepository;
 import com.smartcity.persistence.repositories.TrafficSignalRepository;
 import com.smartcity.services.AmbulanceJourneyService;
 import com.smartcity.services.DataExportService;
@@ -217,6 +219,8 @@ public final class ApplicationBootstrap implements AutoCloseable {
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
         container.register(TrafficSignalRepository.class, () -> new JsonTrafficSignalRepository(
                 container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
+        container.register(TrafficOptimizationRepository.class, () -> new JsonTrafficOptimizationRepository(
+                container.resolve(JsonFileStore.class), container.resolve(StorageLayout.class)));
 
         container.register(EmergencyService.class, () -> new EmergencyService(
                 container.resolve(EmergencyRepository.class)));
@@ -243,7 +247,8 @@ public final class ApplicationBootstrap implements AutoCloseable {
         container.register(HuffmanService.class, () -> new HuffmanService(
                 container.resolve(HuffmanMessageRepository.class)));
         container.register(TrafficSignalService.class, () -> new TrafficSignalService(
-                container.resolve(TrafficSignalRepository.class)));
+                container.resolve(TrafficSignalRepository.class),
+                container.resolve(TrafficOptimizationRepository.class)));
         container.register(DashboardService.class, () -> new DashboardService(
                 container.resolve(EmergencyService.class),
                 container.resolve(HospitalService.class),

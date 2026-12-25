@@ -28,15 +28,7 @@ public final class ModuleCatalog {
                 MenuItem.of("Traffic Management", "Signals, phases and green timing",
                         () -> ScreenResult.push(TrafficScreens.menu(context))),
                 MenuItem.of("LRU Cache Management", "LRU cache metadata and workload simulation",
-                        () -> ScreenResult.push(PlannedScreens.info(
-                                "LRU Cache Management",
-                                "Exercise the hospital LRU cache built from a custom HashMap and doubly linked list.",
-                                List.of(
-                                        "Inspect cache entries and hit/miss statistics",
-                                        "Simulate request sequences",
-                                        "Clear or resize the cache"),
-                                "cache",
-                                style))),
+                        () -> ScreenResult.push(CacheScreens.menu(context))),
                 MenuItem.of("Algorithm Operations", "Heaps, AVL trees and graph text views",
                         () -> ScreenResult.push(PlannedScreens.info(
                                 "Algorithm Operations",
@@ -49,15 +41,7 @@ public final class ModuleCatalog {
                                 "algorithms",
                                 style))),
                 MenuItem.of("Performance Benchmarks", "Real algorithm benchmarks and comparisons",
-                        () -> ScreenResult.push(PlannedScreens.info(
-                                "Performance Benchmarks",
-                                "Measure real algorithm runs and compare results.",
-                                List.of(
-                                        "Run a benchmark suite",
-                                        "Compare algorithms on the same input",
-                                        "Generate a benchmark report"),
-                                "benchmark",
-                                style))),
+                        () -> ScreenResult.push(BenchmarkScreens.menu(context))),
                 MenuItem.of("Data Management", "Validated backups, restore and JSON export",
                         () -> ScreenResult.push(DataScreens.menu(context))),
                 MenuItem.of("System Settings", "Runtime status, health, paths and version",

@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  */
 public final class TableScreen<T> implements TuiScreen {
 
-    public static final int PAGE_SIZE = 8;
+    public static final int PAGE_SIZE = 16;
     private static final int MIN_COLUMN_WIDTH = 4;
     private static final int CELL_PADDING = 2;
 
